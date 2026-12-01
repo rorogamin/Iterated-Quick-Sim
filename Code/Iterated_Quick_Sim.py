@@ -573,6 +573,9 @@ def _parse_iterated_prover_level(option, opt_str, value, parser):
 
 
 def main():
+  # Deep finite power towers (e.g. nested 10^^ counters) recurse once per level
+  # inside approx_str; the default 1000 is too low for multi-million-loop runs.
+  sys.setrecursionlimit(max(sys.getrecursionlimit(), 100_000))
   for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
       try:
