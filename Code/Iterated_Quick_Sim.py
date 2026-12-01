@@ -337,7 +337,7 @@ def create_default_iterated_options(prover_level: int = int(Iterated_Proof_Syste
   opts.print_time = 5.0
   opts.time_limit = 0.0
   opts.freeze_prover = False
-  opts.max_print_chars = 10_000
+  opts.max_print_chars = 300
   opts.latex = False
   opts.manual = False
   opts.print_macro_ttable = False
@@ -596,7 +596,7 @@ def main():
   parser.add_option("--max-steps-in-block", type=int, default=1_000_000)
   parser.add_option("--max-steps-in-backsymbol", type=int, default=1_000)
   parser.add_option("--print-time", type=float, default=5.0)
-  parser.add_option("--max-print-chars", type=int, default=10_000)
+  parser.add_option("--max-print-chars", type=int, default=300)
   parser.add_option("--latex", action="store_true", help="Also print the nonzero score as a LaTeX formula when it is an ExpInt")
   parser.add_option("--export-cert", type="string", default=None, help="Export JSON proof certificate to path (decided outcomes only)")
   parser.add_option("--export-partial-cert", action="store_true", default=False, help="Allow --export-cert to write partial/undecided runs")
@@ -834,11 +834,17 @@ def main():
     print("Span:    ", approx_and_full_str(sim.get_span(), max_chars=options.max_print_chars))
     if getattr(options, "latex", False):
       _nz_tex = sim.get_nonzeros()
-      if isinstance(_nz_tex, (int, Exp_Int.ExpInt, Exp_Int.ExpTerm)):
+      _nz_repr = str(_nz_tex)
+      _compact_tex = (
+        isinstance(_nz_tex, (int, Exp_Int.ExpInt, Exp_Int.ExpTerm))
+        and len(_nz_repr) <= 300
+        and "λ" not in _nz_repr
+      )
+      if _compact_tex:
         print()
         print(Exp_Int.tex_formula(_nz_tex))
       else:
-        print("% --latex: no compact LaTeX form for this symbolic score")
+        print(f"% --latex: no compact LaTeX form for this symbolic score; approximate score: {approx_str(_nz_tex)}")
     if sim.prover:
       if total_heur == 0:
         print("Proof classification: FORMAL_INDUCTIVE_PROOF (total=0: omega=0, omega+1=0, structural=0, compositional=0)")

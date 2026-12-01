@@ -85,6 +85,20 @@ class TestLinearRuleSymbolicBlock(unittest.TestCase):
     self.assertEqual(json.loads(p.stdout.strip().splitlines()[-1])["status"], "OVER_LOOPS")
 
 
+class TestCompactSymbolicOutput(unittest.TestCase):
+  def test_champion_latex_uses_compact_number(self):
+    p = subprocess.run(
+      [sys.executable, "-O", "Iterated_Quick_Sim.py",
+       "1RB3LB---2RA_2LC3RB1LC2RA_3RB1LB3LC2RC",
+       "-n", "2", "--max-loops", "150000", "--latex"],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=180,
+    )
+    self.assertEqual(p.returncode, 0, p.stderr)
+    self.assertNotIn("λ", p.stdout)
+    self.assertIn("no compact LaTeX form", p.stdout)
+    self.assertIn("approximate score: ~ f_ω(", p.stdout)
+
+
 class TestVersionConsistency(unittest.TestCase):
   def test_version_agrees_across_all_published_artifacts(self):
     # The version constant alone proves nothing: it must agree with the packaged
