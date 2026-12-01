@@ -1,0 +1,2166 @@
+{
+  "schema_version": "1.0",
+  "prover": "Iterated_Quick_Sim",
+  "prover_version": "1.0.21.11",
+  "tm_tnf": "1RB0LC_1LC1RA_1RE0LD_0RB0LG_1RF0RC_1LG1RZ_0LC1RB",
+  "num_states": 7,
+  "num_symbols": 2,
+  "macro_config": {
+    "block_size": 8,
+    "backsymbol": true,
+    "init_state": 0,
+    "prover_level": 5,
+    "motif_rle": true,
+    "strict_proven": false,
+    "exp_zero_exponents": true,
+    "exp_mod_iterated": true,
+    "inductive": true
+  },
+  "outcome": {
+    "status": "HALT",
+    "total_loops": 4935,
+    "outer_loops": 4300,
+    "prover_loops": 635,
+    "nonzeros": {
+      "type": "SymLinearCombo",
+      "terms": [
+        {
+          "expr": {
+            "type": "F_Omega",
+            "rule_id": "struct_halt_1_0_2",
+            "base_name": "f_\u03c9",
+            "k": {
+              "type": "F_Omega",
+              "rule_id": "struct_phase_0_0_4",
+              "base_name": "f_\u03c9",
+              "k": {
+                "type": "ExpInt",
+                "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+              },
+              "x": {
+                "type": "ExpInt",
+                "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+              },
+              "min_k": 1,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    3,
+                    1
+                  ],
+                  [
+                    4,
+                    2
+                  ],
+                  [
+                    5,
+                    0
+                  ],
+                  [
+                    6,
+                    4
+                  ],
+                  [
+                    8,
+                    2
+                  ],
+                  [
+                    9,
+                    1
+                  ],
+                  [
+                    12,
+                    10
+                  ],
+                  [
+                    16,
+                    10
+                  ],
+                  [
+                    24,
+                    10
+                  ],
+                  [
+                    32,
+                    26
+                  ],
+                  [
+                    64,
+                    58
+                  ],
+                  [
+                    128,
+                    122
+                  ],
+                  [
+                    256,
+                    250
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "x": {
+              "type": "ExpInt",
+              "repr": "(-2 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+            },
+            "min_k": 1,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  3,
+                  2
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  5,
+                  4
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  8,
+                  6
+                ],
+                [
+                  9,
+                  5
+                ],
+                [
+                  12,
+                  2
+                ],
+                [
+                  16,
+                  14
+                ],
+                [
+                  24,
+                  14
+                ],
+                [
+                  32,
+                  30
+                ],
+                [
+                  64,
+                  62
+                ],
+                [
+                  128,
+                  126
+                ],
+                [
+                  256,
+                  254
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "coef": 8
+        },
+        {
+          "expr": {
+            "type": "F_Omega",
+            "rule_id": "struct_phase_0_0_4",
+            "base_name": "f_\u03c9",
+            "k": {
+              "type": "ExpInt",
+              "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+            },
+            "x": {
+              "type": "ExpInt",
+              "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+            },
+            "min_k": 1,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  3,
+                  1
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  5,
+                  0
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  8,
+                  2
+                ],
+                [
+                  9,
+                  1
+                ],
+                [
+                  12,
+                  10
+                ],
+                [
+                  16,
+                  10
+                ],
+                [
+                  24,
+                  10
+                ],
+                [
+                  32,
+                  26
+                ],
+                [
+                  64,
+                  58
+                ],
+                [
+                  128,
+                  122
+                ],
+                [
+                  256,
+                  250
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "coef": 4
+        }
+      ],
+      "const": {
+        "type": "Const",
+        "val": 16
+      }
+    },
+    "span": {
+      "type": "SymLinearCombo",
+      "terms": [
+        {
+          "expr": {
+            "type": "F_Omega",
+            "rule_id": "struct_halt_1_0_2",
+            "base_name": "f_\u03c9",
+            "k": {
+              "type": "F_Omega",
+              "rule_id": "struct_phase_0_0_4",
+              "base_name": "f_\u03c9",
+              "k": {
+                "type": "ExpInt",
+                "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+              },
+              "x": {
+                "type": "ExpInt",
+                "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+              },
+              "min_k": 1,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    3,
+                    1
+                  ],
+                  [
+                    4,
+                    2
+                  ],
+                  [
+                    5,
+                    0
+                  ],
+                  [
+                    6,
+                    4
+                  ],
+                  [
+                    8,
+                    2
+                  ],
+                  [
+                    9,
+                    1
+                  ],
+                  [
+                    12,
+                    10
+                  ],
+                  [
+                    16,
+                    10
+                  ],
+                  [
+                    24,
+                    10
+                  ],
+                  [
+                    32,
+                    26
+                  ],
+                  [
+                    64,
+                    58
+                  ],
+                  [
+                    128,
+                    122
+                  ],
+                  [
+                    256,
+                    250
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "x": {
+              "type": "ExpInt",
+              "repr": "(-2 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+            },
+            "min_k": 1,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  3,
+                  2
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  5,
+                  4
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  8,
+                  6
+                ],
+                [
+                  9,
+                  5
+                ],
+                [
+                  12,
+                  2
+                ],
+                [
+                  16,
+                  14
+                ],
+                [
+                  24,
+                  14
+                ],
+                [
+                  32,
+                  30
+                ],
+                [
+                  64,
+                  62
+                ],
+                [
+                  128,
+                  126
+                ],
+                [
+                  256,
+                  254
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "coef": 8
+        },
+        {
+          "expr": {
+            "type": "F_Omega",
+            "rule_id": "struct_phase_0_0_4",
+            "base_name": "f_\u03c9",
+            "k": {
+              "type": "ExpInt",
+              "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+            },
+            "x": {
+              "type": "ExpInt",
+              "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+            },
+            "min_k": 1,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  3,
+                  1
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  5,
+                  0
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  8,
+                  2
+                ],
+                [
+                  9,
+                  1
+                ],
+                [
+                  12,
+                  10
+                ],
+                [
+                  16,
+                  10
+                ],
+                [
+                  24,
+                  10
+                ],
+                [
+                  32,
+                  26
+                ],
+                [
+                  64,
+                  58
+                ],
+                [
+                  128,
+                  122
+                ],
+                [
+                  256,
+                  250
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "coef": 8
+        }
+      ],
+      "const": {
+        "type": "Const",
+        "val": 32
+      }
+    },
+    "steps": null
+  },
+  "trace_truncated": false,
+  "rules": {
+    "finite_rules": [
+      {
+        "rule_id": 0,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(G,00101010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 19,
+        "num_uses": 5,
+        "repr": "Diff Rule 0\nLevel: 1\nStart Config: 10101010^(a \u2265 1) 10111011^1 <G (00101010) 10101010^(b \u2265 1) 00000000^inf\nSingle Iter:\n  a -> a - 1\n  b -> b + 2\nLoops: 19\nSteps: 96 b + 376",
+        "left_blocks": [
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "a",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "10111011",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "00000000",
+            "init": {
+              "type": "Inf"
+            },
+            "diff": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "b",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 2
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 1,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 2
+        },
+        "state": "(G,00101010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 3,
+        "right_dist": 2,
+        "num_loops": 58,
+        "num_uses": 5,
+        "repr": "Iterated Rule 1\nLevel: 2\nStart Config: 10101010^(f \u2265 1) 11111010^1 10111011^1 <G (00101010) 10101010^(g \u2265 1) 00000000^inf\nSingle Iter:\n  f -> f - 1\n  g -> 2 g + 6\nLoops: 58\nSteps: 1032 g + 96 g^2 + 2466",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "10101010",
+            "var": "f",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "f - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "11111010",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "10111011",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "10101010",
+            "var": "g",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Mult_Func",
+            "func_repr": "(2 g + 6)"
+          }
+        ]
+      },
+      {
+        "rule_id": 2,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 3
+        },
+        "state": "(G,00101010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 4,
+        "right_dist": 2,
+        "num_loops": 78,
+        "num_uses": 1,
+        "repr": "Iterated Rule 2\nLevel: 3\nStart Config: 10101010^(i \u2265 1) 10101111^1 11111010^1 10111011^1 <G (00101010) 10101010^(j \u2265 1) 00000000^inf\nSingle Iter:\n  i -> i - 1\n  j -> -6 + 2^(j + 6)\nLoops: 78\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "10101010",
+            "var": "i",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "i - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "10101111",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "11111010",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "10111011",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "10101010",
+            "var": "j",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Iterated_Func",
+            "func_repr": "(-6 + 2^(j + 6))"
+          }
+        ]
+      },
+      {
+        "rule_id": 3,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,01010000)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 3,
+        "right_dist": 1,
+        "num_loops": 9,
+        "num_uses": 1,
+        "repr": "Diff Rule 3\nLevel: 1\nStart Config: 01010101^(k \u2265 1) 01011111^1 11111111^(l \u2265 1) <D (01010000) 10101010^(m \u2265 0)\nSingle Iter:\n  k -> k - 1\n  m -> m + 1\nLoops: 9\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "01010101",
+            "init": {
+              "type": "Linear",
+              "var": "k",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "01011111",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          },
+          {
+            "symbol": "11111111",
+            "init": {
+              "type": "Linear",
+              "var": "l",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "m",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 4,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,01010000)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 1,
+        "num_loops": 3,
+        "num_uses": 12,
+        "repr": "Diff Rule 4\nLevel: 1\nStart Config: 01010101^(o \u2265 1) 01011111^1 <D (01010000) 10101010^(p \u2265 0)\nSingle Iter:\n  o -> o - 1\n  p -> p + 1\nLoops: 3\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "01010101",
+            "init": {
+              "type": "Linear",
+              "var": "o",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "01011111",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "p",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 5,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 2
+        },
+        "state": "(E,01010101)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 1,
+        "right_dist": 3,
+        "num_loops": 49,
+        "num_uses": 1,
+        "repr": "Diff Rule 5\nLevel: 2\nStart Config: (01111101 01010111 11010101)^(r \u2265 0) (01010101) E> 10100010^1 10101010^(s \u2265 3) 00000000^inf\nSingle Iter:\n  r -> r + 1\n  s -> s - 1\nLoops: 49\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "(01111101 01010111 11010101)",
+            "init": {
+              "type": "Linear",
+              "var": "r",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "00000000",
+            "init": {
+              "type": "Inf"
+            },
+            "diff": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "s",
+              "coef": 1,
+              "const": 3
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "10100010",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 6,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(G,00000101)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 1,
+        "right_dist": 3,
+        "num_loops": 19,
+        "num_uses": 13,
+        "repr": "Diff Rule 6\nLevel: 1\nStart Config: 01010101^(v \u2265 1) <G (00000101) 01010101^(w \u2265 1) 01010000^1 00000000^inf\nSingle Iter:\n  v -> v - 1\n  w -> w + 2\nLoops: 19\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "01010101",
+            "init": {
+              "type": "Linear",
+              "var": "v",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "00000000",
+            "init": {
+              "type": "Inf"
+            },
+            "diff": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "01010000",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          },
+          {
+            "symbol": "01010101",
+            "init": {
+              "type": "Linear",
+              "var": "w",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 2
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 7,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 2
+        },
+        "state": "(G,00000101)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 3,
+        "right_dist": 3,
+        "num_loops": 56,
+        "num_uses": 7,
+        "repr": "Iterated Rule 7\nLevel: 2\nStart Config: 01010101^(z \u2265 1) 01010111^1 11010101^1 <G (00000101) 01010101^(<x26> \u2265 1) 01010000^1 00000000^inf\nSingle Iter:\n  z -> z - 1\n  <x26> -> 2 <x26> + 6\nLoops: 56\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "01010101",
+            "var": "z",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "z - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "01010111",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "11010101",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "01010000",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "01010101",
+            "var": "<x26>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Mult_Func",
+            "func_repr": "(2 <x26> + 6)"
+          }
+        ]
+      },
+      {
+        "rule_id": 8,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 3
+        },
+        "state": "(G,00000101)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 4,
+        "right_dist": 3,
+        "num_loops": 131,
+        "num_uses": 2,
+        "repr": "Iterated Rule 8\nLevel: 3\nStart Config: 01010101^(<x29> \u2265 1) 01111101^1 01010111^1 11010101^1 <G (00000101) 01010101^(<x30> \u2265 1) 01010000^1 00000000^inf\nSingle Iter:\n  <x29> -> <x29> - 1\n  <x30> -> -6 + 2^(2 <x30> + 11)\nLoops: 131\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "01010101",
+            "var": "<x29>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x29> - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "01111101",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "01010111",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "11010101",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "01010000",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "01010101",
+            "var": "<x30>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Iterated_Func",
+            "func_repr": "(-6 + 2^(2 <x30> + 11))"
+          }
+        ]
+      },
+      {
+        "rule_id": 9,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,00001010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 19,
+        "num_uses": 13,
+        "repr": "Diff Rule 9\nLevel: 1\nStart Config: 10101010^(<x107> \u2265 1) 10101011^1 <D (00001010) 10101010^(<x108> \u2265 1) 00000000^inf\nSingle Iter:\n  <x107> -> <x107> - 1\n  <x108> -> <x108> + 2\nLoops: 19\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "<x107>",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "10101011",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "00000000",
+            "init": {
+              "type": "Inf"
+            },
+            "diff": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "10101010",
+            "init": {
+              "type": "Linear",
+              "var": "<x108>",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 2
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 10,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 2
+        },
+        "state": "(D,00001010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 3,
+        "right_dist": 2,
+        "num_loops": 57,
+        "num_uses": 7,
+        "repr": "Iterated Rule 10\nLevel: 2\nStart Config: 10101010^(<x111> \u2265 1) 10111110^1 10101011^1 <D (00001010) 10101010^(<x112> \u2265 1) 00000000^inf\nSingle Iter:\n  <x111> -> <x111> - 1\n  <x112> -> 2 <x112> + 6\nLoops: 57\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "10101010",
+            "var": "<x111>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x111> - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "10111110",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "10101011",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "10101010",
+            "var": "<x112>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Mult_Func",
+            "func_repr": "(2 <x112> + 6)"
+          }
+        ]
+      },
+      {
+        "rule_id": 11,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 3
+        },
+        "state": "(D,00001010)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 5,
+        "right_dist": 2,
+        "num_loops": 137,
+        "num_uses": 2,
+        "repr": "Iterated Rule 11\nLevel: 3\nStart Config: 10101010^(<x115> \u2265 1) 10101011^1 11101010^1 10111110^1 10101011^1 <D (00001010) 10101010^(<x116> \u2265 1) 00000000^inf\nSingle Iter:\n  <x115> -> <x115> - 1\n  <x116> -> -6 + 2^(2 <x116> + 11)\nLoops: 137\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "10101010",
+            "var": "<x115>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x115> - 1"
+          },
+          {
+            "side": 0,
+            "symbol": "10101011",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "11101010",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "10111110",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "10101011",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "00000000",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 1,
+            "symbol": "10101010",
+            "var": "<x116>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Iterated_Func",
+            "func_repr": "(-6 + 2^(2 <x116> + 11))"
+          }
+        ]
+      }
+    ],
+    "omega_rules": [],
+    "omega_plus_1_rules": []
+  },
+  "execution_trace": [
+    {
+      "kind": "concrete_segment",
+      "loop_num": 0,
+      "start_tape": {},
+      "start_head": 0,
+      "start_state": 0,
+      "num_steps": 64,
+      "end_tape": {
+        "6": 1,
+        "4": 1,
+        "-5": 1,
+        "-4": 1,
+        "3": 1,
+        "1": 1,
+        "-1": 1
+      },
+      "end_head": -4,
+      "end_state": 6
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 208,
+      "rule_id": 0,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 343,
+      "rule_id": 0,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 401,
+      "rule_id": 0,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 402,
+      "rule_id": 1,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 564,
+      "rule_id": 0,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 642,
+      "rule_id": 1,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 720,
+      "rule_id": 1,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 721,
+      "rule_id": 2,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 799,
+      "rule_id": 1,
+      "state": "(G,00101010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 893,
+      "rule_id": 3,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 937,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 963,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 986,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1012,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1035,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1061,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1084,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1110,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1133,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1159,
+      "rule_id": 4,
+      "state": "(D,01010000)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1170,
+      "rule_id": 5,
+      "state": "(E,01010101)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1353,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1483,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1539,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1540,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1596,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1749,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1824,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1880,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1955,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 1956,
+      "rule_id": 8,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2012,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2087,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2143,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2321,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2396,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2452,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2550,
+      "rule_id": 8,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2606,
+      "rule_id": 6,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2681,
+      "rule_id": 7,
+      "state": "(G,00000101)",
+      "direction": 0
+    },
+    {
+      "kind": "structural_induction_phase",
+      "loop_num": 2700,
+      "target_symbol": "(01111101 01010111 11010101)",
+      "witness_ns": [
+        0,
+        1,
+        2
+      ],
+      "witness_loops": [
+        3113,
+        8682,
+        38533
+      ],
+      "witness_omegas": [
+        1,
+        6,
+        30
+      ],
+      "proof_status": "HEURISTIC_EXTRAPOLATION"
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 2888,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3024,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3081,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3082,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3139,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3298,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3378,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3435,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3515,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3516,
+      "rule_id": 11,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3573,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3653,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3710,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3898,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 3978,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 4035,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 4138,
+      "rule_id": 11,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 4195,
+      "rule_id": 9,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 4275,
+      "rule_id": 10,
+      "state": "(D,00001010)",
+      "direction": 0
+    },
+    {
+      "kind": "structural_induction_halt",
+      "loop_num": 4300,
+      "target_symbol": "(10101011 11101010 10111110)",
+      "witness_ns": [
+        0,
+        1,
+        2
+      ],
+      "witness_loops": [
+        2909,
+        8736,
+        39973
+      ],
+      "witness_omegas": [
+        1,
+        6,
+        30
+      ],
+      "proof_status": "HEURISTIC_EXTRAPOLATION"
+    },
+    {
+      "kind": "terminal",
+      "loop_num": 4300,
+      "status": "HALT",
+      "final_config": {
+        "state": "(Hidden_State,110111 Z> 01)",
+        "direction": 1,
+        "left": [
+          {
+            "symbol": "00000000",
+            "count": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "00011110",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "11111111",
+            "count": {
+              "type": "F_Omega",
+              "rule_id": "struct_halt_1_0_2",
+              "base_name": "f_\u03c9",
+              "k": {
+                "type": "F_Omega",
+                "rule_id": "struct_phase_0_0_4",
+                "base_name": "f_\u03c9",
+                "k": {
+                  "type": "ExpInt",
+                  "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+                },
+                "x": {
+                  "type": "ExpInt",
+                  "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+                },
+                "min_k": 1,
+                "min_x": 1,
+                "mod_invariant": {
+                  "fixed_residues": [
+                    [
+                      2,
+                      0
+                    ],
+                    [
+                      3,
+                      1
+                    ],
+                    [
+                      4,
+                      2
+                    ],
+                    [
+                      5,
+                      0
+                    ],
+                    [
+                      6,
+                      4
+                    ],
+                    [
+                      8,
+                      2
+                    ],
+                    [
+                      9,
+                      1
+                    ],
+                    [
+                      12,
+                      10
+                    ],
+                    [
+                      16,
+                      10
+                    ],
+                    [
+                      24,
+                      10
+                    ],
+                    [
+                      32,
+                      26
+                    ],
+                    [
+                      64,
+                      58
+                    ],
+                    [
+                      128,
+                      122
+                    ],
+                    [
+                      256,
+                      250
+                    ]
+                  ],
+                  "min_k": 1,
+                  "min_x": 1
+                }
+              },
+              "x": {
+                "type": "ExpInt",
+                "repr": "(-2 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x128> \u2192 ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 <x128> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^(2 * ((\u03bb<x125> \u2192 (-6 + 2^(2 <x125> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+              },
+              "min_k": 1,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    3,
+                    2
+                  ],
+                  [
+                    4,
+                    2
+                  ],
+                  [
+                    5,
+                    4
+                  ],
+                  [
+                    6,
+                    2
+                  ],
+                  [
+                    8,
+                    6
+                  ],
+                  [
+                    9,
+                    5
+                  ],
+                  [
+                    12,
+                    2
+                  ],
+                  [
+                    16,
+                    14
+                  ],
+                  [
+                    24,
+                    14
+                  ],
+                  [
+                    32,
+                    30
+                  ],
+                  [
+                    64,
+                    62
+                  ],
+                  [
+                    128,
+                    126
+                  ],
+                  [
+                    256,
+                    254
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            }
+          }
+        ],
+        "right": [
+          {
+            "symbol": "00000000",
+            "count": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "01010000",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "01010101",
+            "count": {
+              "type": "SymLinearCombo",
+              "terms": [
+                {
+                  "expr": {
+                    "type": "F_Omega",
+                    "rule_id": "struct_phase_0_0_4",
+                    "base_name": "f_\u03c9",
+                    "k": {
+                      "type": "ExpInt",
+                      "repr": "(-6 + 2^(((\u03bbj \u2192 (-6 + 2^(j + 6)))^((-6 + 2^16)) ((-6 + 2^(2^16)))) + 6))"
+                    },
+                    "x": {
+                      "type": "ExpInt",
+                      "repr": "(-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^2*f_\u03c9_4(5, ((\u03bb<x41> \u2192 ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 <x41> + 12))) (2)))^((-6 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-6 + 2^16)) ((-6 + 2^(-1 + 2^16)))) + 12))) (((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^(2 * ((\u03bb<x39> \u2192 (-6 + 2^(2 <x39> + 11)))^((-4 + 2^16)) (2)) + 12))) (2))))) + 12)) (2)) + 12))) (2)) + 12))) (2)) + 12))"
+                    },
+                    "min_k": 1,
+                    "min_x": 1,
+                    "mod_invariant": {
+                      "fixed_residues": [
+                        [
+                          2,
+                          0
+                        ],
+                        [
+                          3,
+                          1
+                        ],
+                        [
+                          4,
+                          2
+                        ],
+                        [
+                          5,
+                          0
+                        ],
+                        [
+                          6,
+                          4
+                        ],
+                        [
+                          8,
+                          2
+                        ],
+                        [
+                          9,
+                          1
+                        ],
+                        [
+                          12,
+                          10
+                        ],
+                        [
+                          16,
+                          10
+                        ],
+                        [
+                          24,
+                          10
+                        ],
+                        [
+                          32,
+                          26
+                        ],
+                        [
+                          64,
+                          58
+                        ],
+                        [
+                          128,
+                          122
+                        ],
+                        [
+                          256,
+                          250
+                        ]
+                      ],
+                      "min_k": 1,
+                      "min_x": 1
+                    }
+                  },
+                  "coef": 1
+                }
+              ],
+              "const": {
+                "type": "Const",
+                "val": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

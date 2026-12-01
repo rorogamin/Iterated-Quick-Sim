@@ -1,0 +1,3610 @@
+{
+  "schema_version": "1.0",
+  "prover": "Iterated_Quick_Sim",
+  "prover_version": "1.0.21.11",
+  "tm_tnf": "1RB1LC1RA_1LA2LC1RB_1LB1LD2LC_2RE2LD1RA_1RZ2RE1RB",
+  "num_states": 5,
+  "num_symbols": 3,
+  "macro_config": {
+    "block_size": 1,
+    "backsymbol": true,
+    "init_state": 0,
+    "prover_level": 5,
+    "motif_rle": false,
+    "strict_proven": true,
+    "exp_zero_exponents": true,
+    "exp_mod_iterated": true,
+    "inductive": true
+  },
+  "outcome": {
+    "status": "HALT",
+    "total_loops": 958,
+    "outer_loops": 800,
+    "prover_loops": 158,
+    "nonzeros": {
+      "type": "ExpInt",
+      "repr": "(2 + 7 * 2^f_{\u03c9+1}_8(f_\u03c9(6, 2) + 1/2*f_\u03c9_7(4, (-4 + 2^16)), 2))"
+    },
+    "span": {
+      "type": "ExpInt",
+      "repr": "(2 + 7 * 2^f_{\u03c9+1}_8(f_\u03c9(6, 2) + 1/2*f_\u03c9_7(4, (-4 + 2^16)), 2))"
+    },
+    "steps": null
+  },
+  "trace_truncated": false,
+  "rules": {
+    "finite_rules": [
+      {
+        "rule_id": 0,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,2)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 1,
+        "right_dist": 1,
+        "num_loops": 3,
+        "num_uses": 11,
+        "repr": "Diff Rule 0\nLevel: 1\nStart Config: 2^(a \u2265 1) <D (2) 1^(d \u2265 1)\nSingle Iter:\n  a -> a - 1\n  d -> d + 1\nLoops: 3\nSteps: 5",
+        "left_blocks": [
+          {
+            "symbol": "2",
+            "init": {
+              "type": "Linear",
+              "var": "a",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Linear",
+              "var": "d",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 1,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(E,2)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 5,
+        "num_uses": 12,
+        "repr": "Diff Rule 1\nLevel: 1\nStart Config: 0^inf 2^(f \u2265 0) (2) E> 2^1 1^(i \u2265 1)\nSingle Iter:\n  f -> f + 2\n  i -> i - 1\nLoops: 5\nSteps: 4 f + 9",
+        "left_blocks": [
+          {
+            "symbol": "0",
+            "init": {
+              "type": "Inf"
+            },
+            "diff": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "2",
+            "init": {
+              "type": "Linear",
+              "var": "f",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 2
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Linear",
+              "var": "i",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "2",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 2,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,2)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 1,
+        "num_loops": 5,
+        "num_uses": 7,
+        "repr": "Diff Rule 2\nLevel: 1\nStart Config: 2^(k \u2265 1) 1^1 <D (2) 1^(n \u2265 1)\nSingle Iter:\n  k -> k - 1\n  n -> n + 1\nLoops: 5\nSteps: 7",
+        "left_blocks": [
+          {
+            "symbol": "2",
+            "init": {
+              "type": "Linear",
+              "var": "k",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Linear",
+              "var": "n",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 3,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 2
+        },
+        "state": "(E,2)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 14,
+        "num_uses": 8,
+        "repr": "Iterated Rule 3\nLevel: 2\nStart Config: 0^inf 2^(y \u2265 1) (2) E> 2^2 1^(<x27> \u2265 1)\nSingle Iter:\n  y -> 2 y + 4\n  <x27> -> <x27> - 1\nLoops: 14\nSteps: 26 y + 4 y^2 + 37",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "0",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "2",
+            "var": "y",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Mult_Func",
+            "func_repr": "(2 y + 4)"
+          },
+          {
+            "side": 1,
+            "symbol": "1",
+            "var": "<x27>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x27> - 1"
+          },
+          {
+            "side": 1,
+            "symbol": "2",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 2
+            },
+            "func_type": null,
+            "func_repr": null
+          }
+        ]
+      },
+      {
+        "rule_id": 4,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(D,2)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 1,
+        "num_loops": 5,
+        "num_uses": 9,
+        "repr": "Diff Rule 4\nLevel: 1\nStart Config: 2^(<x30> \u2265 1) 1^(<x31> \u2265 1) <D (2) 1^(<x34> \u2265 1)\nSingle Iter:\n  <x30> -> <x30> - 1\n  <x34> -> <x34> + 1\nLoops: 5\nSteps: N/A",
+        "left_blocks": [
+          {
+            "symbol": "2",
+            "init": {
+              "type": "Linear",
+              "var": "<x30>",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Linear",
+              "var": "<x31>",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "1",
+            "init": {
+              "type": "Linear",
+              "var": "<x34>",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 5,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 3
+        },
+        "state": "(E,2)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 29,
+        "num_uses": 4,
+        "repr": "Iterated Rule 5\nLevel: 3\nStart Config: 0^inf 2^(<x40> \u2265 1) (2) E> 2^3 1^(<x43> \u2265 1)\nSingle Iter:\n  <x40> -> -4 + 2^(<x40> + 4)\n  <x43> -> <x43> - 1\nLoops: 29\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "0",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "2",
+            "var": "<x40>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Iterated_Func",
+            "func_repr": "(-4 + 2^(<x40> + 4))"
+          },
+          {
+            "side": 1,
+            "symbol": "1",
+            "var": "<x43>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x43> - 1"
+          },
+          {
+            "side": 1,
+            "symbol": "2",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 3
+            },
+            "func_type": null,
+            "func_repr": null
+          }
+        ]
+      },
+      {
+        "rule_id": 6,
+        "kind": "Iterated_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 4
+        },
+        "state": "(E,2)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 2,
+        "num_loops": 53,
+        "num_uses": 1,
+        "repr": "Iterated Rule 6\nLevel: 4\nStart Config: 0^inf 2^(<x49> \u2265 1) (2) E> 2^4 1^(<x52> \u2265 1)\nSingle Iter:\n  <x49> -> (\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)\n  <x52> -> <x52> - 1\nLoops: 53\nSteps: N/A",
+        "slots": [
+          {
+            "side": 0,
+            "symbol": "0",
+            "var": null,
+            "min": {
+              "type": "Inf"
+            },
+            "func_type": null,
+            "func_repr": null
+          },
+          {
+            "side": 0,
+            "symbol": "2",
+            "var": "<x49>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Iterated_Func",
+            "func_repr": "((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12))"
+          },
+          {
+            "side": 1,
+            "symbol": "1",
+            "var": "<x52>",
+            "min": {
+              "type": "Const",
+              "val": 1
+            },
+            "func_type": "Subtract_Func",
+            "func_repr": "<x52> - 1"
+          },
+          {
+            "side": 1,
+            "symbol": "2",
+            "var": null,
+            "min": {
+              "type": "Const",
+              "val": 4
+            },
+            "func_type": null,
+            "func_repr": null
+          }
+        ]
+      }
+    ],
+    "omega_rules": [
+      {
+        "rule_id": 7,
+        "kind": "Level_Omega_Rule",
+        "ordinal_level": {
+          "kind": "omega",
+          "omega_coeff": 1,
+          "offset": 0
+        },
+        "base_rule_id": 3,
+        "witness_rule_ids": [
+          3,
+          5,
+          6
+        ],
+        "recurrence_desc": "Diagonalization over Levels [2, 3, 4] (stride=1): F_(k+1)(x) = iter(F_k, x) with motif ()",
+        "base_name": "f_\u03c9_7",
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        },
+        "template": {
+          "binding_mode": "counter",
+          "state": "(E,2)",
+          "direction": 1,
+          "dec_symbol": "1",
+          "dec_min": 1,
+          "dec_step": 1,
+          "grow_symbol": "2",
+          "grow_min": 1,
+          "motif_symbols": [],
+          "anchor_left_suffix": [],
+          "right_symbols": [
+            "0",
+            "2"
+          ],
+          "stride": 1,
+          "base_level": 2,
+          "min_k": 4,
+          "alt_dec_symbol": null,
+          "alt_anchor_prefix": [],
+          "counter_symbol": "2",
+          "counter_side": 1,
+          "grow_side": 0,
+          "dec_side": 1,
+          "has_separate_dec": true,
+          "base_counter_val": 2
+        },
+        "num_uses": 9,
+        "proof_status": "PROVEN_BY_INDUCTION",
+        "induction_proof": {
+          "base_rule_id": 3,
+          "witness_rule_ids": [
+            3,
+            5,
+            6
+          ],
+          "levels": [
+            2,
+            3,
+            4
+          ],
+          "method": "strong_induction_unwind_rewind",
+          "unwind_mode": "linear_unwind_loop_period_10",
+          "unwind_motif": [
+            "1",
+            "2"
+          ],
+          "turnaround_steps": 5,
+          "symbolic_step_verified": true,
+          "non_circular": true
+        }
+      }
+    ],
+    "omega_plus_1_rules": [
+      {
+        "rule_id": 8,
+        "kind": "Level_Omega_Plus_1_Rule",
+        "ordinal_level": {
+          "kind": "omega",
+          "omega_coeff": 1,
+          "offset": 1
+        },
+        "inner_omega_rule_id": 7,
+        "outer_counter_side": 1,
+        "outer_counter_symbol": "2",
+        "outer_counter_min": 3,
+        "outer_counter_step": 2,
+        "feedback_mode": "meta_sweep",
+        "glue_loops": 121,
+        "base_name": "f_{\u03c9+1}_8",
+        "cursor_symbol": null,
+        "outer_motif": [],
+        "stride": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        },
+        "proof_status": "PROVEN_BY_INDUCTION",
+        "induction_proof": {
+          "method": "strong_induction_omega_plus_1_unwind_rewind",
+          "feedback_mode": "meta_sweep",
+          "inner_omega_rule_id": 7,
+          "unwind_period": 10,
+          "unwind_motif": [
+            "2",
+            "1"
+          ],
+          "turnaround_steps": 7,
+          "rewind_steps": 1,
+          "symbolic_step_verified": true,
+          "non_circular": true
+        },
+        "num_uses": 2
+      }
+    ]
+  },
+  "execution_trace": [
+    {
+      "kind": "concrete_segment",
+      "loop_num": 0,
+      "start_tape": {},
+      "start_head": 0,
+      "start_state": 0,
+      "num_steps": 64,
+      "end_tape": {
+        "0": 1,
+        "1": 2,
+        "-1": 1,
+        "-2": 1,
+        "-3": 1,
+        "-4": 1,
+        "-5": 1,
+        "-6": 1
+      },
+      "end_head": -6,
+      "end_state": 2
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 149,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 165,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 185,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 211,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 217,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 225,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 231,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 232,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 252,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 288,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 294,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 304,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 323,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 333,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 352,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 353,
+      "rule_id": 5,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 363,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 409,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 415,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 425,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 444,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 454,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 490,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 496,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 497,
+      "rule_id": 5,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 507,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 543,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 549,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 550,
+      "rule_id": 5,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 551,
+      "rule_id": 6,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 552,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 6
+      },
+      "x_arg": {
+        "type": "Iterated_Expression",
+        "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 6
+        },
+        "x": {
+          "type": "Iterated_Expression",
+          "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 553,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 7
+      },
+      "x_arg": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 6
+        },
+        "x": {
+          "type": "Iterated_Expression",
+          "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 7
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 6
+          },
+          "x": {
+            "type": "Iterated_Expression",
+            "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 554,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 8
+      },
+      "x_arg": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 7
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 6
+          },
+          "x": {
+            "type": "Iterated_Expression",
+            "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 8
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 7
+          },
+          "x": {
+            "type": "F_Omega",
+            "rule_id": 7,
+            "base_name": "f_\u03c9_7",
+            "k": {
+              "type": "Const",
+              "val": 6
+            },
+            "x": {
+              "type": "Iterated_Expression",
+              "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+            },
+            "min_k": 4,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  8,
+                  4
+                ],
+                [
+                  16,
+                  12
+                ],
+                [
+                  32,
+                  28
+                ],
+                [
+                  64,
+                  60
+                ],
+                [
+                  128,
+                  124
+                ],
+                [
+                  256,
+                  252
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 555,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 9
+      },
+      "x_arg": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 8
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 7
+          },
+          "x": {
+            "type": "F_Omega",
+            "rule_id": 7,
+            "base_name": "f_\u03c9_7",
+            "k": {
+              "type": "Const",
+              "val": 6
+            },
+            "x": {
+              "type": "Iterated_Expression",
+              "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+            },
+            "min_k": 4,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  8,
+                  4
+                ],
+                [
+                  16,
+                  12
+                ],
+                [
+                  32,
+                  28
+                ],
+                [
+                  64,
+                  60
+                ],
+                [
+                  128,
+                  124
+                ],
+                [
+                  256,
+                  252
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 9
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 8
+          },
+          "x": {
+            "type": "F_Omega",
+            "rule_id": 7,
+            "base_name": "f_\u03c9_7",
+            "k": {
+              "type": "Const",
+              "val": 7
+            },
+            "x": {
+              "type": "F_Omega",
+              "rule_id": 7,
+              "base_name": "f_\u03c9_7",
+              "k": {
+                "type": "Const",
+                "val": 6
+              },
+              "x": {
+                "type": "Iterated_Expression",
+                "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+              },
+              "min_k": 4,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    8,
+                    4
+                  ],
+                  [
+                    16,
+                    12
+                  ],
+                  [
+                    32,
+                    28
+                  ],
+                  [
+                    64,
+                    60
+                  ],
+                  [
+                    128,
+                    124
+                  ],
+                  [
+                    256,
+                    252
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "min_k": 4,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  8,
+                  4
+                ],
+                [
+                  16,
+                  12
+                ],
+                [
+                  32,
+                  28
+                ],
+                [
+                  64,
+                  60
+                ],
+                [
+                  128,
+                  124
+                ],
+                [
+                  256,
+                  252
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 561,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 637,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 643,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 653,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 672,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 673,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 4
+      },
+      "x_arg": {
+        "type": "ExpInt",
+        "repr": "(-4 + 2^16)"
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 4
+        },
+        "x": {
+          "type": "ExpInt",
+          "repr": "(-4 + 2^16)"
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 674,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 5
+      },
+      "x_arg": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 4
+        },
+        "x": {
+          "type": "ExpInt",
+          "repr": "(-4 + 2^16)"
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 5
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 4
+          },
+          "x": {
+            "type": "ExpInt",
+            "repr": "(-4 + 2^16)"
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 675,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 6
+      },
+      "x_arg": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 5
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 4
+          },
+          "x": {
+            "type": "ExpInt",
+            "repr": "(-4 + 2^16)"
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 6
+        },
+        "x": {
+          "type": "F_Omega",
+          "rule_id": 7,
+          "base_name": "f_\u03c9_7",
+          "k": {
+            "type": "Const",
+            "val": 5
+          },
+          "x": {
+            "type": "F_Omega",
+            "rule_id": 7,
+            "base_name": "f_\u03c9_7",
+            "k": {
+              "type": "Const",
+              "val": 4
+            },
+            "x": {
+              "type": "ExpInt",
+              "repr": "(-4 + 2^16)"
+            },
+            "min_k": 4,
+            "min_x": 1,
+            "mod_invariant": {
+              "fixed_residues": [
+                [
+                  2,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  8,
+                  4
+                ],
+                [
+                  16,
+                  12
+                ],
+                [
+                  32,
+                  28
+                ],
+                [
+                  64,
+                  60
+                ],
+                [
+                  128,
+                  124
+                ],
+                [
+                  256,
+                  252
+                ]
+              ],
+              "min_k": 1,
+              "min_x": 1
+            }
+          },
+          "min_k": 4,
+          "min_x": 1,
+          "mod_invariant": {
+            "fixed_residues": [
+              [
+                2,
+                0
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                32,
+                28
+              ],
+              [
+                64,
+                60
+              ],
+              [
+                128,
+                124
+              ],
+              [
+                256,
+                252
+              ]
+            ],
+            "min_k": 1,
+            "min_x": 1
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 676,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 7
+      },
+      "x_arg": {
+        "type": "SymLinearCombo",
+        "terms": [
+          {
+            "expr": {
+              "type": "F_Omega",
+              "rule_id": 7,
+              "base_name": "f_\u03c9_7",
+              "k": {
+                "type": "Const",
+                "val": 9
+              },
+              "x": {
+                "type": "F_Omega",
+                "rule_id": 7,
+                "base_name": "f_\u03c9_7",
+                "k": {
+                  "type": "Const",
+                  "val": 8
+                },
+                "x": {
+                  "type": "F_Omega",
+                  "rule_id": 7,
+                  "base_name": "f_\u03c9_7",
+                  "k": {
+                    "type": "Const",
+                    "val": 7
+                  },
+                  "x": {
+                    "type": "F_Omega",
+                    "rule_id": 7,
+                    "base_name": "f_\u03c9_7",
+                    "k": {
+                      "type": "Const",
+                      "val": 6
+                    },
+                    "x": {
+                      "type": "Iterated_Expression",
+                      "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+                    },
+                    "min_k": 4,
+                    "min_x": 1,
+                    "mod_invariant": {
+                      "fixed_residues": [
+                        [
+                          2,
+                          0
+                        ],
+                        [
+                          4,
+                          0
+                        ],
+                        [
+                          8,
+                          4
+                        ],
+                        [
+                          16,
+                          12
+                        ],
+                        [
+                          32,
+                          28
+                        ],
+                        [
+                          64,
+                          60
+                        ],
+                        [
+                          128,
+                          124
+                        ],
+                        [
+                          256,
+                          252
+                        ]
+                      ],
+                      "min_k": 1,
+                      "min_x": 1
+                    }
+                  },
+                  "min_k": 4,
+                  "min_x": 1,
+                  "mod_invariant": {
+                    "fixed_residues": [
+                      [
+                        2,
+                        0
+                      ],
+                      [
+                        4,
+                        0
+                      ],
+                      [
+                        8,
+                        4
+                      ],
+                      [
+                        16,
+                        12
+                      ],
+                      [
+                        32,
+                        28
+                      ],
+                      [
+                        64,
+                        60
+                      ],
+                      [
+                        128,
+                        124
+                      ],
+                      [
+                        256,
+                        252
+                      ]
+                    ],
+                    "min_k": 1,
+                    "min_x": 1
+                  }
+                },
+                "min_k": 4,
+                "min_x": 1,
+                "mod_invariant": {
+                  "fixed_residues": [
+                    [
+                      2,
+                      0
+                    ],
+                    [
+                      4,
+                      0
+                    ],
+                    [
+                      8,
+                      4
+                    ],
+                    [
+                      16,
+                      12
+                    ],
+                    [
+                      32,
+                      28
+                    ],
+                    [
+                      64,
+                      60
+                    ],
+                    [
+                      128,
+                      124
+                    ],
+                    [
+                      256,
+                      252
+                    ]
+                  ],
+                  "min_k": 1,
+                  "min_x": 1
+                }
+              },
+              "min_k": 4,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    8,
+                    4
+                  ],
+                  [
+                    16,
+                    12
+                  ],
+                  [
+                    32,
+                    28
+                  ],
+                  [
+                    64,
+                    60
+                  ],
+                  [
+                    128,
+                    124
+                  ],
+                  [
+                    256,
+                    252
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "coef": 1
+          }
+        ],
+        "const": {
+          "type": "Const",
+          "val": 3
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 7
+        },
+        "x": {
+          "type": "SymLinearCombo",
+          "terms": [
+            {
+              "expr": {
+                "type": "F_Omega",
+                "rule_id": 7,
+                "base_name": "f_\u03c9_7",
+                "k": {
+                  "type": "Const",
+                  "val": 9
+                },
+                "x": {
+                  "type": "F_Omega",
+                  "rule_id": 7,
+                  "base_name": "f_\u03c9_7",
+                  "k": {
+                    "type": "Const",
+                    "val": 8
+                  },
+                  "x": {
+                    "type": "F_Omega",
+                    "rule_id": 7,
+                    "base_name": "f_\u03c9_7",
+                    "k": {
+                      "type": "Const",
+                      "val": 7
+                    },
+                    "x": {
+                      "type": "F_Omega",
+                      "rule_id": 7,
+                      "base_name": "f_\u03c9_7",
+                      "k": {
+                        "type": "Const",
+                        "val": 6
+                      },
+                      "x": {
+                        "type": "Iterated_Expression",
+                        "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+                      },
+                      "min_k": 4,
+                      "min_x": 1,
+                      "mod_invariant": {
+                        "fixed_residues": [
+                          [
+                            2,
+                            0
+                          ],
+                          [
+                            4,
+                            0
+                          ],
+                          [
+                            8,
+                            4
+                          ],
+                          [
+                            16,
+                            12
+                          ],
+                          [
+                            32,
+                            28
+                          ],
+                          [
+                            64,
+                            60
+                          ],
+                          [
+                            128,
+                            124
+                          ],
+                          [
+                            256,
+                            252
+                          ]
+                        ],
+                        "min_k": 1,
+                        "min_x": 1
+                      }
+                    },
+                    "min_k": 4,
+                    "min_x": 1,
+                    "mod_invariant": {
+                      "fixed_residues": [
+                        [
+                          2,
+                          0
+                        ],
+                        [
+                          4,
+                          0
+                        ],
+                        [
+                          8,
+                          4
+                        ],
+                        [
+                          16,
+                          12
+                        ],
+                        [
+                          32,
+                          28
+                        ],
+                        [
+                          64,
+                          60
+                        ],
+                        [
+                          128,
+                          124
+                        ],
+                        [
+                          256,
+                          252
+                        ]
+                      ],
+                      "min_k": 1,
+                      "min_x": 1
+                    }
+                  },
+                  "min_k": 4,
+                  "min_x": 1,
+                  "mod_invariant": {
+                    "fixed_residues": [
+                      [
+                        2,
+                        0
+                      ],
+                      [
+                        4,
+                        0
+                      ],
+                      [
+                        8,
+                        4
+                      ],
+                      [
+                        16,
+                        12
+                      ],
+                      [
+                        32,
+                        28
+                      ],
+                      [
+                        64,
+                        60
+                      ],
+                      [
+                        128,
+                        124
+                      ],
+                      [
+                        256,
+                        252
+                      ]
+                    ],
+                    "min_k": 1,
+                    "min_x": 1
+                  }
+                },
+                "min_k": 4,
+                "min_x": 1,
+                "mod_invariant": {
+                  "fixed_residues": [
+                    [
+                      2,
+                      0
+                    ],
+                    [
+                      4,
+                      0
+                    ],
+                    [
+                      8,
+                      4
+                    ],
+                    [
+                      16,
+                      12
+                    ],
+                    [
+                      32,
+                      28
+                    ],
+                    [
+                      64,
+                      60
+                    ],
+                    [
+                      128,
+                      124
+                    ],
+                    [
+                      256,
+                      252
+                    ]
+                  ],
+                  "min_k": 1,
+                  "min_x": 1
+                }
+              },
+              "coef": 1
+            }
+          ],
+          "const": {
+            "type": "Const",
+            "val": 3
+          }
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 682,
+      "rule_id": 4,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 738,
+      "rule_id": 0,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 744,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 754,
+      "rule_id": 2,
+      "state": "(D,2)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 773,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "omega_rule",
+      "loop_num": 774,
+      "rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 0
+      },
+      "k_arg": {
+        "type": "Const",
+        "val": 4
+      },
+      "x_arg": {
+        "type": "ExpInt",
+        "repr": "(-4 + 2^16)"
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 7,
+        "base_name": "f_\u03c9_7",
+        "k": {
+          "type": "Const",
+          "val": 4
+        },
+        "x": {
+          "type": "ExpInt",
+          "repr": "(-4 + 2^16)"
+        },
+        "min_k": 4,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "dec_rem": {
+        "type": "Const",
+        "val": 0
+      }
+    },
+    {
+      "kind": "omega_plus_1_rule",
+      "loop_num": 775,
+      "rule_id": 8,
+      "inner_omega_rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 1
+      },
+      "m_arg": {
+        "type": "Const",
+        "val": 2
+      },
+      "x_arg": {
+        "type": "SymLinearCombo",
+        "terms": [
+          {
+            "expr": {
+              "type": "F_Omega",
+              "rule_id": 7,
+              "base_name": "f_\u03c9_7",
+              "k": {
+                "type": "Const",
+                "val": 7
+              },
+              "x": {
+                "type": "SymLinearCombo",
+                "terms": [
+                  {
+                    "expr": {
+                      "type": "F_Omega",
+                      "rule_id": 7,
+                      "base_name": "f_\u03c9_7",
+                      "k": {
+                        "type": "Const",
+                        "val": 9
+                      },
+                      "x": {
+                        "type": "F_Omega",
+                        "rule_id": 7,
+                        "base_name": "f_\u03c9_7",
+                        "k": {
+                          "type": "Const",
+                          "val": 8
+                        },
+                        "x": {
+                          "type": "F_Omega",
+                          "rule_id": 7,
+                          "base_name": "f_\u03c9_7",
+                          "k": {
+                            "type": "Const",
+                            "val": 7
+                          },
+                          "x": {
+                            "type": "F_Omega",
+                            "rule_id": 7,
+                            "base_name": "f_\u03c9_7",
+                            "k": {
+                              "type": "Const",
+                              "val": 6
+                            },
+                            "x": {
+                              "type": "Iterated_Expression",
+                              "repr": "((\u03bb<x49> \u2192 ((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((<x49> + 1)) (12)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-5 + 2^16)) ((-4 + 2^(2^16)))) - 1)) (((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((((\u03bb<x40> \u2192 (-4 + 2^(<x40> + 4)))^((-3 + 2^16)) (12)) + 1)) (12))))"
+                            },
+                            "min_k": 4,
+                            "min_x": 1,
+                            "mod_invariant": {
+                              "fixed_residues": [
+                                [
+                                  2,
+                                  0
+                                ],
+                                [
+                                  4,
+                                  0
+                                ],
+                                [
+                                  8,
+                                  4
+                                ],
+                                [
+                                  16,
+                                  12
+                                ],
+                                [
+                                  32,
+                                  28
+                                ],
+                                [
+                                  64,
+                                  60
+                                ],
+                                [
+                                  128,
+                                  124
+                                ],
+                                [
+                                  256,
+                                  252
+                                ]
+                              ],
+                              "min_k": 1,
+                              "min_x": 1
+                            }
+                          },
+                          "min_k": 4,
+                          "min_x": 1,
+                          "mod_invariant": {
+                            "fixed_residues": [
+                              [
+                                2,
+                                0
+                              ],
+                              [
+                                4,
+                                0
+                              ],
+                              [
+                                8,
+                                4
+                              ],
+                              [
+                                16,
+                                12
+                              ],
+                              [
+                                32,
+                                28
+                              ],
+                              [
+                                64,
+                                60
+                              ],
+                              [
+                                128,
+                                124
+                              ],
+                              [
+                                256,
+                                252
+                              ]
+                            ],
+                            "min_k": 1,
+                            "min_x": 1
+                          }
+                        },
+                        "min_k": 4,
+                        "min_x": 1,
+                        "mod_invariant": {
+                          "fixed_residues": [
+                            [
+                              2,
+                              0
+                            ],
+                            [
+                              4,
+                              0
+                            ],
+                            [
+                              8,
+                              4
+                            ],
+                            [
+                              16,
+                              12
+                            ],
+                            [
+                              32,
+                              28
+                            ],
+                            [
+                              64,
+                              60
+                            ],
+                            [
+                              128,
+                              124
+                            ],
+                            [
+                              256,
+                              252
+                            ]
+                          ],
+                          "min_k": 1,
+                          "min_x": 1
+                        }
+                      },
+                      "min_k": 4,
+                      "min_x": 1,
+                      "mod_invariant": {
+                        "fixed_residues": [
+                          [
+                            2,
+                            0
+                          ],
+                          [
+                            4,
+                            0
+                          ],
+                          [
+                            8,
+                            4
+                          ],
+                          [
+                            16,
+                            12
+                          ],
+                          [
+                            32,
+                            28
+                          ],
+                          [
+                            64,
+                            60
+                          ],
+                          [
+                            128,
+                            124
+                          ],
+                          [
+                            256,
+                            252
+                          ]
+                        ],
+                        "min_k": 1,
+                        "min_x": 1
+                      }
+                    },
+                    "coef": 1
+                  }
+                ],
+                "const": {
+                  "type": "Const",
+                  "val": 3
+                }
+              },
+              "min_k": 4,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    8,
+                    4
+                  ],
+                  [
+                    16,
+                    12
+                  ],
+                  [
+                    32,
+                    28
+                  ],
+                  [
+                    64,
+                    60
+                  ],
+                  [
+                    128,
+                    124
+                  ],
+                  [
+                    256,
+                    252
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "coef": 1
+          }
+        ],
+        "const": {
+          "type": "Const",
+          "val": 3
+        }
+      },
+      "output_expr": {
+        "type": "F_Omega",
+        "rule_id": 8,
+        "base_name": "f_\u03c9",
+        "k": {
+          "type": "Const",
+          "val": 6
+        },
+        "x": {
+          "type": "Const",
+          "val": 2
+        },
+        "min_k": 1,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "m_rem": {
+        "type": "Const",
+        "val": 1
+      }
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 776,
+      "rule_id": 1,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "omega_plus_1_rule",
+      "loop_num": 790,
+      "rule_id": 8,
+      "inner_omega_rule_id": 7,
+      "ordinal_level": {
+        "kind": "omega",
+        "omega_coeff": 1,
+        "offset": 1
+      },
+      "m_arg": {
+        "type": "SymLinearCombo",
+        "terms": [
+          {
+            "expr": {
+              "type": "F_Omega",
+              "rule_id": 8,
+              "base_name": "f_\u03c9",
+              "k": {
+                "type": "Const",
+                "val": 6
+              },
+              "x": {
+                "type": "Const",
+                "val": 2
+              },
+              "min_k": 1,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    8,
+                    4
+                  ],
+                  [
+                    16,
+                    12
+                  ],
+                  [
+                    32,
+                    28
+                  ],
+                  [
+                    64,
+                    60
+                  ],
+                  [
+                    128,
+                    124
+                  ],
+                  [
+                    256,
+                    252
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "coef": 1
+          },
+          {
+            "expr": {
+              "type": "F_Omega",
+              "rule_id": 7,
+              "base_name": "f_\u03c9_7",
+              "k": {
+                "type": "Const",
+                "val": 4
+              },
+              "x": {
+                "type": "ExpInt",
+                "repr": "(-4 + 2^16)"
+              },
+              "min_k": 4,
+              "min_x": 1,
+              "mod_invariant": {
+                "fixed_residues": [
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    8,
+                    4
+                  ],
+                  [
+                    16,
+                    12
+                  ],
+                  [
+                    32,
+                    28
+                  ],
+                  [
+                    64,
+                    60
+                  ],
+                  [
+                    128,
+                    124
+                  ],
+                  [
+                    256,
+                    252
+                  ]
+                ],
+                "min_k": 1,
+                "min_x": 1
+              }
+            },
+            "coef": "1/2"
+          }
+        ],
+        "const": {
+          "type": "Const",
+          "val": 0
+        }
+      },
+      "x_arg": {
+        "type": "Const",
+        "val": 2
+      },
+      "output_expr": {
+        "type": "F_Omega_Plus_1",
+        "rule_id": 8,
+        "base_name": "f_{\u03c9+1}_8",
+        "m": {
+          "type": "SymLinearCombo",
+          "terms": [
+            {
+              "expr": {
+                "type": "F_Omega",
+                "rule_id": 8,
+                "base_name": "f_\u03c9",
+                "k": {
+                  "type": "Const",
+                  "val": 6
+                },
+                "x": {
+                  "type": "Const",
+                  "val": 2
+                },
+                "min_k": 1,
+                "min_x": 1,
+                "mod_invariant": {
+                  "fixed_residues": [
+                    [
+                      2,
+                      0
+                    ],
+                    [
+                      4,
+                      0
+                    ],
+                    [
+                      8,
+                      4
+                    ],
+                    [
+                      16,
+                      12
+                    ],
+                    [
+                      32,
+                      28
+                    ],
+                    [
+                      64,
+                      60
+                    ],
+                    [
+                      128,
+                      124
+                    ],
+                    [
+                      256,
+                      252
+                    ]
+                  ],
+                  "min_k": 1,
+                  "min_x": 1
+                }
+              },
+              "coef": 1
+            },
+            {
+              "expr": {
+                "type": "F_Omega",
+                "rule_id": 7,
+                "base_name": "f_\u03c9_7",
+                "k": {
+                  "type": "Const",
+                  "val": 4
+                },
+                "x": {
+                  "type": "ExpInt",
+                  "repr": "(-4 + 2^16)"
+                },
+                "min_k": 4,
+                "min_x": 1,
+                "mod_invariant": {
+                  "fixed_residues": [
+                    [
+                      2,
+                      0
+                    ],
+                    [
+                      4,
+                      0
+                    ],
+                    [
+                      8,
+                      4
+                    ],
+                    [
+                      16,
+                      12
+                    ],
+                    [
+                      32,
+                      28
+                    ],
+                    [
+                      64,
+                      60
+                    ],
+                    [
+                      128,
+                      124
+                    ],
+                    [
+                      256,
+                      252
+                    ]
+                  ],
+                  "min_k": 1,
+                  "min_x": 1
+                }
+              },
+              "coef": "1/2"
+            }
+          ],
+          "const": {
+            "type": "Const",
+            "val": 0
+          }
+        },
+        "x": {
+          "type": "Const",
+          "val": 2
+        },
+        "min_m": 1,
+        "min_x": 1,
+        "mod_invariant": {
+          "fixed_residues": [
+            [
+              2,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              16,
+              12
+            ],
+            [
+              32,
+              28
+            ],
+            [
+              64,
+              60
+            ],
+            [
+              128,
+              124
+            ],
+            [
+              256,
+              252
+            ]
+          ],
+          "min_k": 1,
+          "min_x": 1
+        }
+      },
+      "m_rem": {
+        "type": "Const",
+        "val": 2
+      }
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 791,
+      "rule_id": 3,
+      "state": "(E,2)",
+      "direction": 1
+    },
+    {
+      "kind": "terminal",
+      "loop_num": 800,
+      "status": "HALT",
+      "final_config": {
+        "state": "(Z,1)",
+        "direction": 1,
+        "left": [
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "2",
+            "count": {
+              "type": "ExpInt",
+              "repr": "(1 + 7 * 2^f_{\u03c9+1}_8(f_\u03c9(6, 2) + 1/2*f_\u03c9_7(4, (-4 + 2^16)), 2))"
+            }
+          }
+        ],
+        "right": [
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Inf"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

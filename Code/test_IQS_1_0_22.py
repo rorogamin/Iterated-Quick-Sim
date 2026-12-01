@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Regression tests for Iterated Quick Sim v1.0.22."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import Benchmark
+import IO
+import Iterated_Quick_Sim
+import verify_cert
+
+
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+CERTS_DIR = os.path.join(os.path.dirname(CODE_DIR), "certs")
+
+
+def _load_cert(name: str) -> dict:
+  with open(os.path.join(CERTS_DIR, name), "r", encoding="utf-8") as f:
+    return json.load(f)
+
+
+class TestMalformedCertificates(unittest.TestCase):
+  def setUp(self):
+    self.cert = _load_cert("bb7_halt_cert.json")
+
+  def test_null_macro_config_rejected_cleanly(self):
+    c = copy.deepcopy(self.cert)
+    c["macro_config"] = None
+    with self.assertRaises(verify_cert.CertVerificationError):
+      verify_cert.verify_certificate(c, replay_timeout=0.5)
+
+  def test_non_object_macro_config_rejected_cleanly(self):
+    for bad in ([], 0, "x", True):
+      c = copy.deepcopy(self.cert)
+      c["macro_config"] = bad
+      with self.assertRaises(verify_cert.CertVerificationError):
+        verify_cert.verify_certificate(c, replay_timeout=0.5)
+
+  def test_missing_macro_config_rejected_cleanly(self):
+    c = copy.deepcopy(self.cert)
+    del c["macro_config"]
+    with self.assertRaises(verify_cert.CertVerificationError):
+      verify_cert.verify_certificate(c, replay_timeout=0.5)
+
+  def test_cli_reports_failure_without_traceback(self):
+    c = copy.deepcopy(self.cert)
+    c["macro_config"] = None
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+      json.dump(c, f)
+      path = f.name
+    try:
+      proc = subprocess.run(
+        [sys.executable, "-O", "verify_cert.py", path],
+        cwd=CODE_DIR, capture_output=True, text=True, timeout=60,
+      )
+    finally:
+      os.unlink(path)
+    self.assertEqual(proc.returncode, 1, proc.stderr)
+    self.assertIn("VERIFICATION FAILED", proc.stderr)
+    self.assertNotIn("Traceback", proc.stderr)
+
+
+class TestVersionConsistency(unittest.TestCase):
+  def test_version_agrees_across_all_published_artifacts(self):
+    # The version constant alone proves nothing: it must agree with the packaged
+    # metadata, the README release name, the CLI/JSON output, and a certificate that
+    # this exact build exports and the verifier accepts.
+    v = Iterated_Quick_Sim.IQS_VERSION
+    root = os.path.dirname(CODE_DIR)
+    with open(os.path.join(root, "pyproject.toml"), "rb") as f:
+      self.assertEqual(tomllib.load(f)["project"]["version"], v)
+    with open(os.path.join(root, "README.md"), "r", encoding="utf-8") as f:
+      self.assertIn(f"# Iterated-Quick-Sim (`v{v}`)", f.read())
+
+    cli = subprocess.run(
+      [sys.executable, "-O", "Iterated_Quick_Sim.py", "--version"],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=60,
+    )
+    self.assertEqual(cli.stdout.strip(), f"Iterated_Quick_Sim {v}")
+
+    js = subprocess.run(
+      [sys.executable, "-O", "Iterated_Quick_Sim.py", "1RB1RZ_1LA1RA", "--json"],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=60,
+    )
+    self.assertEqual(json.loads(js.stdout)["version"], v)
+
+    tm = IO.get_tm("1RB1RZ_1LA1RA")
+    opts = Iterated_Quick_Sim.create_default_iterated_options()
+    opts.print_final = False
+    opts.compute_steps = True
+    sim, _ = Iterated_Quick_Sim.run_iterated_sim(tm, 1, False, opts)
+    cert = Iterated_Quick_Sim.build_proof_certificate(tm, sim, 1, False)
+    self.assertEqual(cert["prover_version"], v)
+    res = verify_cert.verify_certificate(cert, strict_replay=True, require_formal=True)
+    self.assertTrue(res["verified"])
+
+  def test_three_component_prover_version_accepted(self):
+    c = _load_cert("bb7_halt_cert.json")
+    c["prover_version"] = "1.0.22"
+    res = verify_cert.verify_certificate(c, replay_timeout=0.5)
+    self.assertTrue(res["verified"])
+
+  def test_four_component_prover_version_still_accepted(self):
+    c = _load_cert("bb7_halt_cert.json")
+    c["prover_version"] = "1.0.22.1"
+    res = verify_cert.verify_certificate(c, replay_timeout=0.5)
+    self.assertTrue(res["verified"])
+
+  def test_pre_21_prover_version_rejected(self):
+    c = _load_cert("bb7_halt_cert.json")
+    c["prover_version"] = "1.0.20.99"
+    with self.assertRaises(verify_cert.CertVerificationError):
+      verify_cert.verify_certificate(c, replay_timeout=0.5)
+
+
+class TestBenchmarkPresetGroups(unittest.TestCase):
+  def test_every_preset_group_resolves(self):
+    for group in Benchmark.PRESET_GROUPS:
+      cfgs = Benchmark._resolve_config_names(None, group)
+      self.assertTrue(cfgs, group)
+
+  def test_modifiers_group_contains_const_blocks_preset(self):
+    names = [c.name for c in Benchmark._resolve_config_names(None, "modifiers")]
+    self.assertIn("plus_const_blocks", names)
+
+  def test_unknown_preset_name_reports_choices(self):
+    with self.assertRaises(ValueError) as ctx:
+      Benchmark._resolve_config_names("definitely_not_a_preset", None)
+    self.assertIn("Choices", str(ctx.exception))
+
+
+if __name__ == "__main__":
+  unittest.main()
