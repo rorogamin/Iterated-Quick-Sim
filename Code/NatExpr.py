@@ -196,7 +196,7 @@ def big_interval_str(value) -> str:
   return bi.approx_str()
 
 
-def approx_str(value) -> str:
+def approx_str(value, ordinal_floor: int = 0) -> str:
   if isinstance(value, Fraction):
     return str(value.numerator) if value.denominator == 1 else f'{float(value):.4g}'
   if value is None:
@@ -205,17 +205,21 @@ def approx_str(value) -> str:
     return value.approx_str()
   if type(value).__name__ == "Variable":
     return str(value)
-  return NatExpr.wrap(value).approx_str()
+  return NatExpr.wrap(value).approx_str(ordinal_floor=ordinal_floor)
 
 
-def approx_and_full_str(value, max_chars: int = 100, use_big_interval: bool = True) -> str:
+def approx_and_full_str(value, max_chars: int = 100, use_big_interval: bool = True, ordinal_floor: int = 0) -> str:
   if value is None:
     return "N/A"
   if isinstance(value, BigInterval):
     return big_interval_str(value) if use_big_interval else value.approx_str()
   if type(value).__name__ == "Variable":
     return str(value)
-  approx = big_interval_str(value) if use_big_interval else approx_str(value)
+  if ordinal_floor:
+    # Transfinite scores: report the monotone ordinal level, never a BigInterval rendering.
+    approx = approx_str(value, ordinal_floor=ordinal_floor)
+  else:
+    approx = big_interval_str(value) if use_big_interval else approx_str(value)
   full_len = expr_str_len(value)
   if max_chars and full_len > max_chars:
     return f"{approx} (_{full_len} chars_)"
@@ -426,7 +430,7 @@ class NatExpr(abc.ABC):
       return ConstInt(val)
     return self
 
-  def approx_str(self) -> str:
+  def approx_str(self, ordinal_floor: int = 0) -> str:
     if not self.is_const:
       return str(self)
 
@@ -463,7 +467,18 @@ class NatExpr(abc.ABC):
             break
         if depth >= 2:
           return f"~ f^{depth}_ω({approx_str(inner_k)})"
-        return f"~ f_ω({approx_str(cur[1])})"
+        # Monotone ordinal floor: f_k applied to a value already known to be at level L
+        # is still at level max(k, L), so the printed index must never regress below L.
+        k_val = cur[1]
+        k_int = k_val if isinstance(k_val, int) else None
+        if k_int is None and hasattr(k_val, "try_eval"):
+          try:
+            k_int = k_val.try_eval()
+          except Exception:  # noqa: BLE001
+            k_int = None
+        if ordinal_floor and (not isinstance(k_int, int) or k_int < ordinal_floor):
+          k_val = ordinal_floor
+        return f"~ f_ω({approx_str(k_val)})"
       elif tag in ("f_ω^m", "f_{ω+1}"):
         # Collapse nested f^1_ω(f^1_ω(...(x))) and f^1_ω(f_ω(n)) chains cleanly
         m_val = cur[1]
@@ -569,10 +584,10 @@ class ConstInt(NatExpr):
   def substitute(self, assignment: dict):
     return self
 
-  def approx_str(self) -> str:
+  def approx_str(self, ordinal_floor: int = 0) -> str:
     if self.val < 10**10:
       return f"{self.val:_}"
-    return super().approx_str()
+    return super().approx_str(ordinal_floor=ordinal_floor)
 
   def to_BigInterval(self, env=None):
     return BigInterval(self.val)

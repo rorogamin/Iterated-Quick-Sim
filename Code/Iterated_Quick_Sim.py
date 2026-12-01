@@ -789,6 +789,10 @@ def main():
     status_name = str(sim.op_state)
     exit_code = 1
 
+  # Monotone ordinal floor: the deepest integer level the prover actually applied.
+  # A score must never print an f_ω index below it (f_k of a level-L value stays level L).
+  ordinal_floor = int(getattr(getattr(sim, "prover", None), "max_omega_level", 0) or 0)
+
   if getattr(options, "json_output", False):
     nz_val = sim.get_nonzeros()
     sp_val = sim.get_span()
@@ -806,8 +810,9 @@ def main():
       "compute_steps": bool(sim.compute_steps),
       "steps": approx_str(sim.step_num) if (sim.compute_steps and sim.step_num is not None) else None,
       "steps_exact": _steps_exact,
-      "nonzeros": approx_str(nz_val),
-      "span": approx_str(sp_val),
+      "nonzeros": approx_str(nz_val, ordinal_floor=ordinal_floor),
+      "omega_level_floor": ordinal_floor,
+      "span": approx_str(sp_val, ordinal_floor=ordinal_floor),
       "score_exact": not bool(getattr(sim, "score_is_fallback", False)),
       "trace_truncated": bool(sim.prover and (getattr(sim.prover, "trace_truncated", False) or getattr(sim.prover, "_rules_truncated", False))),
       "rules_proven": int(sim.prover.num_rules) if sim.prover else 0,
@@ -833,8 +838,8 @@ def main():
       if sim.op_details:
         print("State: ", sim.op_details[0][1])
         print("Symbol:", sim.op_details[0][0])
-    print("Nonzeros:", approx_and_full_str(sim.get_nonzeros(), max_chars=options.max_print_chars))
-    print("Span:    ", approx_and_full_str(sim.get_span(), max_chars=options.max_print_chars))
+    print("Nonzeros:", approx_and_full_str(sim.get_nonzeros(), max_chars=options.max_print_chars, ordinal_floor=ordinal_floor))
+    print("Span:    ", approx_and_full_str(sim.get_span(), max_chars=options.max_print_chars, ordinal_floor=ordinal_floor))
     if getattr(options, "latex", False):
       _nz_tex = sim.get_nonzeros()
       _nz_repr = str(_nz_tex)
@@ -847,7 +852,7 @@ def main():
         print()
         print(Exp_Int.tex_formula(_nz_tex))
       else:
-        print(f"% --latex: no compact LaTeX form for this symbolic score; approximate score: {approx_str(_nz_tex)}")
+        print(f"% --latex: no compact LaTeX form for this symbolic score; approximate score: {approx_str(_nz_tex, ordinal_floor=ordinal_floor)}")
     if sim.prover:
       if total_heur == 0:
         print("Proof classification: FORMAL_INDUCTIVE_PROOF (total=0: omega=0, omega+1=0, structural=0, compositional=0)")

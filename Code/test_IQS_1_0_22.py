@@ -96,7 +96,57 @@ class TestCompactSymbolicOutput(unittest.TestCase):
     self.assertEqual(p.returncode, 0, p.stderr)
     self.assertNotIn("λ", p.stdout)
     self.assertIn("no compact LaTeX form", p.stdout)
-    self.assertIn("approximate score: ~ f_ω(", p.stdout)
+    self.assertIn("approximate score: ~ f_ω(15)", p.stdout)
+
+
+class TestMonotoneOmegaLevel(unittest.TestCase):
+  """The printed f_ω(k) index must never fall below the deepest level the run applied.
+
+  f_k applied to a value already at level L is still at level max(k, L), and tape
+  values only grow, so the deepest applied level is a sound lower bound. Before this
+  fix the BB(3,4) champion (published score (2 ↑^15 5)+14, level 15) printed ~f_ω(6)
+  because the final expression had overwritten the level-15 stage.
+  """
+
+  CHAMPION = "1RB3LB---2RA_2LC3RB1LC2RA_3RB1LB3LC2RC"
+
+  def _run(self, loops):
+    opts = Iterated_Quick_Sim.create_default_iterated_options()
+    opts.block_size = 2
+    opts.auto_block_size = False
+    opts.motif_rle = True
+    opts.exp_zero_exponents = True
+    opts.exp_mod_iterated = True
+    opts.no_exp_zero_exponents = False
+    opts.no_exp_mod_iterated = False
+    opts.max_loops = loops
+    opts.record_trace = False
+    opts.compute_steps = False
+    opts.print_final = False
+    opts.time_limit = 120
+    return Iterated_Quick_Sim.run_iterated_sim(
+      IO.get_tm(self.CHAMPION), 2, True, opts, tm_tnf_override=self.CHAMPION)[0]
+
+  def test_ordinal_floor_raises_printed_index(self):
+    from Iterated_Expr import F_Omega
+    from NatExpr import approx_str
+    self.assertEqual(approx_str(F_Omega(k=6, x=5), ordinal_floor=15), "~ f_ω(15)")
+
+  def test_ordinal_floor_never_lowers_index(self):
+    from Iterated_Expr import F_Omega
+    from NatExpr import approx_str
+    self.assertEqual(approx_str(F_Omega(k=20, x=5), ordinal_floor=15), "~ f_ω(20)")
+
+  def test_champion_reports_level_15_and_floor_is_monotone(self):
+    Floor = Iterated_Quick_Sim.approx_str
+    sim10 = self._run(10000)
+    sim50 = self._run(50000)
+    f10 = sim10.prover.max_omega_level
+    f50 = sim50.prover.max_omega_level
+    self.assertLessEqual(f10, f50)
+    self.assertEqual(f50, 15)
+    self.assertEqual(Floor(sim10.get_nonzeros(), ordinal_floor=f10), f"~ f_ω({f10})")
+    self.assertEqual(Floor(sim50.get_nonzeros(), ordinal_floor=f50), "~ f_ω(15)")
 
 
 class TestVersionConsistency(unittest.TestCase):

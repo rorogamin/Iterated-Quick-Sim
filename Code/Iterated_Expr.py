@@ -487,8 +487,8 @@ class F_Omega(SymbolicFGHExpr):
 
   __str__ = __repr__
 
-  def approx_str(self) -> str:
-    return super().approx_str()
+  def approx_str(self, ordinal_floor: int = 0) -> str:
+    return super().approx_str(ordinal_floor=ordinal_floor)
 
   def _var_children(self):
     return (self.k, self.x)
@@ -605,8 +605,8 @@ class F_Omega_Iter(SymbolicFGHExpr):
 
   __str__ = __repr__
 
-  def approx_str(self) -> str:
-    return super().approx_str()
+  def approx_str(self, ordinal_floor: int = 0) -> str:
+    return super().approx_str(ordinal_floor=ordinal_floor)
 
   def _var_children(self):
     return (self.m, self.x)
@@ -720,8 +720,8 @@ class F_Omega_Plus_1(SymbolicFGHExpr):
 
   __str__ = __repr__
 
-  def approx_str(self) -> str:
-    return super().approx_str()
+  def approx_str(self, ordinal_floor: int = 0) -> str:
+    return super().approx_str(ordinal_floor=ordinal_floor)
 
   def _var_children(self):
     return (self.m, self.x)
@@ -903,8 +903,8 @@ class SymLinearCombo(SymbolicFGHExpr):
 
   __str__ = __repr__
 
-  def approx_str(self) -> str:
-    return super().approx_str()
+  def approx_str(self, ordinal_floor: int = 0) -> str:
+    return super().approx_str(ordinal_floor=ordinal_floor)
 
   def _var_children(self):
     return tuple(e for e, _ in self.terms) + (self.const,)

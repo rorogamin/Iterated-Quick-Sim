@@ -516,6 +516,12 @@ class Iterated_Proof_System(Proof_System.Proof_System):
     # Super-step log for Level-(omega+1) loop synthesis
     self.omega_super_steps: list[OmegaSuperStep] = []
     self.f_omega_iterations: Any = 0
+    # Monotone ordinal level floor: the largest integer k ever pushed through an
+    # F_Omega node. Tape values only ever grow, so f_k(v) with v already at level L
+    # stays at level max(k, L); the printed score index must never regress below the
+    # deepest level the run actually applied (the champion would otherwise print
+    # f_ω(6) for a level-15 score).
+    self.max_omega_level: int = 0
     # General compositional diagonalization checkpoints keyed by (state, dir, l_syms, r_syms)
     self._phase_checkpoints: dict[tuple, list[tuple[int, int, tuple, tuple]]] = {}
     self._phase_checkpoints_slots: int = 0
@@ -1159,6 +1165,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
       min_k=tpl.min_k,
       min_x=tpl.grow_min,
     )
+    self._note_omega_expr(out_expr)
 
     dec_side = match.get("dec_side", tpl.dec_side)
     grow_side = match.get("grow_side", tpl.grow_side)
@@ -1699,6 +1706,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
             min_k=1,
             min_x=1,
           )
+          self._note_omega_expr(out_expr)
           iter_inc = 0
         else:
           out_expr = F_Omega_Plus_1(
@@ -1774,6 +1782,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
           min_k=1,
           min_x=tpl.grow_min,
         )
+        self._note_omega_expr(out_expr)
         grow_blk.num = out_expr
         new_tape.tape[0] = _normalize_half_tape(prefix + [cursor_blk, dec_blk] + swept_motifs + right_of_dec + [grow_blk])
         new_tape.tape[1] = _normalize_half_tape(new_tape.tape[1])
@@ -1880,6 +1889,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
           min_k=1,
           min_x=tpl.grow_min,
         )
+        self._note_omega_expr(out_expr)
         grow_side = inner_match.get("grow_side", tpl.grow_side)
         grow_idx = inner_match.get("grow_idx", len(new_tape.tape[grow_side]) - 1)
         new_tape.tape[grow_side][grow_idx].num = out_expr
@@ -1995,6 +2005,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
           min_k=1,
           min_x=tpl.grow_min,
         )
+        self._note_omega_expr(out_expr)
         iter_delta = 1
       else:
         # True Graham-style feedback (k -> f_omega(k) or x -> f_omega(x)) repeated m_reps times!
@@ -2246,6 +2257,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
       min_k=1,
       min_x=1,
     )
+    self._note_omega_expr(out_expr)
 
     new_tape = tape.copy()
     new_tape.tape[dec_side][dec_idx].num = dec_rem
@@ -2451,6 +2463,20 @@ class Iterated_Proof_System(Proof_System.Proof_System):
       self.print_this(f"++ Outer-stack Level-ω diagonalization: m_pushes={m_pushes}, ctr_rem={ctr_rem}, frame_len={frame_len} ++")
     return out_tape
 
+
+  def _note_omega_expr(self, expr: Any) -> None:
+    """Record the ordinal level carried by a freshly built F_Omega expression."""
+    k = getattr(expr, "k", None)
+    if k is None:
+      return
+    lvl = k if isinstance(k, int) else None
+    if lvl is None and hasattr(k, "try_eval"):
+      try:
+        lvl = k.try_eval()
+      except Exception:  # noqa: BLE001
+        lvl = None
+    if isinstance(lvl, int) and not isinstance(lvl, bool) and lvl > self.max_omega_level:
+      self.max_omega_level = lvl
 
   def _append_trace_event(self, ev: TraceEvent) -> None:
     if len(self.trace_events) >= self._max_trace_events:
