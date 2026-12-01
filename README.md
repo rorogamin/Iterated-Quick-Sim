@@ -8,7 +8,7 @@ It extends `Quick_Sim` beyond finite iterated rules (`< ω`) to Ackermann (`Leve
 
 ## 1. Installation & Setup
 
-Requires **Python 3.11+** and `protobuf`:
+Requires **Python 3.11+** and the dependencies in `requirements.txt`:
 
 ```bash
 pip install -r requirements.txt
@@ -78,8 +78,10 @@ python3 -O Iterated_Quick_Sim.py 1RB1LC1RA_1LA2LC1RB_1LB1LD2LC_2RE2LD1RA_1RZ2RE1
 python3 -O verify_cert.py bb53_formal.json --strict-replay --require-formal
 ```
 
+`--tnf <TNF>` pins verification to an expected machine string, and `--replay-timeout=<sec>` bounds each replay (default `20`).
+
 What `verify_cert.py` enforces:
-- **Machine binding**: Re-simulates the initial concrete segment (exact steps up to 64) from blank tape against `tm_tnf`.
+- **Machine binding**: Re-simulates the certificate's concrete segment from blank tape against `tm_tnf` and checks its exact endpoint. The segment is up to 64 raw steps for transfinite runs; for decided runs with no prover events it covers the full recorded step count, capped at 100,000.
 - **Finite rule replay (`--strict-replay`)**: Instantiates and replays every trace-used `Diff_Rule`, `General_Rule`, and `Iterated_Rule` directly on `tm_tnf`.
 - **Score integrity**: Checks exact algebraic equality between `terminal.final_config` and `outcome.nonzeros` / `outcome.span`.
 - **Formal transfinite soundness (`--require-formal`)**: Verifies that every used `Level-ω` and `Level-(ω+1)` rule — and transitively every `Level-(ω+1)` rule's inner `Level-ω` rule — carries `proof_status == "PROVEN_BY_INDUCTION"`, `symbolic_step_verified == True`, and `non_circular == True`, with zero heuristic trace events. It then re-runs the simulation twice and trusts neither the trace nor those fields: once with the certificate's recorded prover configuration (which must use **zero** heuristics) and once with `strict_proven=True` (which must reproduce the same outcome). Classification therefore cannot be laundered by deleting trace events or `num_uses`.
@@ -138,6 +140,7 @@ print(sim.op_state, summary["proof_classification"])
 | `--no-motif-rle` | off | Disable multi-block motif compression `(A B C)^N` (recommended for `BB(5,3)`). |
 | `--no-inductive` | off | Disable the heuristic structural-induction lemma prover. |
 | `--export-cert=<path>` | none | Export a JSON proof certificate on decided outcomes. Pass `--export-partial-cert` to export undecided runs. |
+| `--latex` | off | Print a compact LaTeX formula for an `ExpInt` score; other score types print a one-line note instead. |
 | `--version` | off | Print IQS version (`1.0.22`) and exit. |
 | `-q` / `--quiet`, `-v` / `--verbose` | off | Quiet or verbose simulator/prover output. |
 
@@ -180,11 +183,10 @@ print(sim.op_state, summary["proof_classification"])
 
 ## 6. Running the Test Suite & Changelog (`v1.0.22`)
 
-Run the full test suite from `Code/`:
+Run the full test suite (35 files, 346 tests) from `Code/`:
 
 ```bash
-python3 -O -m unittest test_IQS_1_0_22.py test_IQS_bugfixes.py test_IQS_1_0_21_11.py test_IQS_1_0_21_10.py test_IQS_1_0_21_9.py test_IQS_1_0_21_8.py test_IQS_1_0_21_7.py test_IQS_1_0_21_5.py test_IQS_1_0_21_4.py test_IQS_1_0_21_3.py test_IQS_1_0_21_2.py \
-  test_Iterated_Quick_Sim.py test_Iterated_Math.py test_ack34.py test_Exp_Int.py
+python3 -O -m unittest discover -s . -p "test_*.py"
 ```
 
 ### Fixed in `v1.0.22`
@@ -194,6 +196,7 @@ python3 -O -m unittest test_IQS_1_0_22.py test_IQS_bugfixes.py test_IQS_1_0_21_1
 4. **Meaningless regression assertion (`test_IQS_bugfixes.py`)**: one assertion compared `safe_lower_bound(c_frac)` with itself (`0 if v is None else safe_lower_bound(c_frac)`, where `v` was never `None`). It now asserts a real lower bound.
 5. **`--latex` dumped non-LaTeX for symbolic scores (`Iterated_Quick_Sim.py`)**: on `SymLinearCombo`/`F_Omega` scores the flag printed the whole `str()` of the expression (tens of thousands of characters, with Unicode `λ`/`ω`). It now prints LaTeX only for compact `ExpInt` scores and a one-line note otherwise.
 6. **Version**: `IQS_VERSION` and `pyproject.toml` are now `1.0.22`; `prover_version` accepts the three-component `1.0.22` form and still accepts existing `1.0.21.x` certificates.
+7. **Version checks are no longer circular (`test_IQS_1_0_22.py`)**: the seven per-release tests that compared `IQS_VERSION` with a hard-coded literal are gone. One consistency test now requires `IQS_VERSION`, `pyproject.toml`, the README heading, `--version`, `--json`'s `version`, and the `prover_version` of a freshly exported certificate to agree — and that certificate must pass `--strict-replay --require-formal`.
 
 This release also includes the external bug-pass changes: strict integer validation for certificate fields (`bool` no longer counts as `int`), duplicate/conflicting `mod_invariant` rejection, TNF short-row and `S`-direction parity with `IO.parse_tm`, `macro_config.init_state`/`prover_level` replay fidelity, deterministic `Hidden_State` equality/hash/repr, exact `ExpInt` + `Fraction` arithmetic, zero-division guards, `divmod` remainder checks in the counter rules, DAG-memoised ordinal ranks/sort keys, and the removal of both `Admitted.` placeholders in `VerifyIterated.v` (replaced by real proofs).
 
