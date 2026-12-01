@@ -70,6 +70,21 @@ class TestMalformedCertificates(unittest.TestCase):
     self.assertNotIn("Traceback", proc.stderr)
 
 
+class TestLinearRuleSymbolicBlock(unittest.TestCase):
+  def test_linear_rule_with_symbolic_block_does_not_crash(self):
+    # Regression: apply_linear_rule used the unimported module name
+    # Algebraic_Expression and raised NameError on this machine at -n 2.
+    tm = "1RB2LB---3LA_2LA2LB3RB1RC_2RC3RC2LA1LC"
+    p = subprocess.run(
+      [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "-n", "2",
+       "--max-loops=1000", "--json"],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=60,
+    )
+    self.assertNotIn("Traceback", p.stderr)
+    self.assertNotIn("NameError", p.stderr)
+    self.assertEqual(json.loads(p.stdout.strip().splitlines()[-1])["status"], "OVER_LOOPS")
+
+
 class TestVersionConsistency(unittest.TestCase):
   def test_version_agrees_across_all_published_artifacts(self):
     # The version constant alone proves nothing: it must agree with the packaged

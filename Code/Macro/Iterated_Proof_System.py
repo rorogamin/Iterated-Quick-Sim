@@ -607,7 +607,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
     self.last_rule_var_info = {}
     new_tape = start_tape.copy()
     for i, new_block in enumerate(new_tape.tape[0] + new_tape.tape[1]):
-      if rule.var_list[i] is not None and isinstance(new_block.num, Algebraic_Expression):
+      if rule.var_list[i] is not None and isinstance(new_block.num, Expression):
         in_vars = variables(new_block.num)
         if len(in_vars) == 1:
           in_var = next(iter(in_vars))
