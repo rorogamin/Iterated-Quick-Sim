@@ -54,6 +54,7 @@ class Iterated_Simulator(Simulator.Simulator):
       is_base_simulator=is_base_simulator,
     )
     self.options = options
+    self.score_is_fallback = False
     if raw_level >= int(Iterated_Proof_System.IteratedProverLevel.BASE):
       self.prover = Iterated_Proof_System.Iterated_Proof_System(
         machine=self.machine,
@@ -90,7 +91,9 @@ class Iterated_Simulator(Simulator.Simulator):
 
   def get_nonzeros(self):
     try:
-      return super().get_nonzeros()
+      result = super().get_nonzeros()
+      self.score_is_fallback |= getattr(self.tape, "score_is_fallback", False)
+      return result
     except self._ARITH_FALLBACK_ERRORS:
       self.score_is_fallback = True
       terms = []
@@ -109,7 +112,9 @@ class Iterated_Simulator(Simulator.Simulator):
 
   def get_span(self):
     try:
-      return super().get_span()
+      result = super().get_span()
+      self.score_is_fallback |= getattr(self.tape, "score_is_fallback", False)
+      return result
     except self._ARITH_FALLBACK_ERRORS:
       self.score_is_fallback = True
       terms = []

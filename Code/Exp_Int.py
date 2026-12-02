@@ -46,6 +46,8 @@ def exp_int(base: int, exponent: int | ExpInt | Expression) -> ExpInt:
   if base == 1:
     return 1
   if base == 0:
+    if isinstance(exponent, int) and exponent < 0:
+      raise ZeroDivisionError("0 cannot be raised to a negative exponent")
     return 0
 
   return ExpInt([ExpTerm(base=base, coef=1, exponent=exponent)], const=0, denom=1)

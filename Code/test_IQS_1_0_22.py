@@ -129,7 +129,6 @@ class TestTransfiniteMultFunc(unittest.TestCase):
     self.assertEqual(data["total_loops"], 2617)
     self.assertTrue(data["score_exact"])
 
-
   def test_mult_func_zero_reps_returns_start(self):
     # Zero applications is the start itself, even when the start is symbolic.
     from Macro.Rule_Func import Mult_Func
@@ -180,6 +179,8 @@ class TestExpIntTrivialBases(unittest.TestCase):
 
     self.assertEqual(exp_int(1, 10 ** 6), 1)
     self.assertEqual(exp_int(0, 5), 0)
+    with self.assertRaises(ZeroDivisionError):
+      exp_int(0, -1)
 
 
 class TestTapeSymbolicArithmeticFallback(unittest.TestCase):
@@ -202,6 +203,42 @@ class TestTapeSymbolicArithmeticFallback(unittest.TestCase):
     # The 5 is kept; the unrepresentable product is dropped, not crashed on.
     self.assertEqual(out.lower.try_eval(), 5)
     self.assertEqual(out.upper.try_eval(), 5)
+    self.assertTrue(tape.score_is_fallback)
+
+
+class TestSimScoreFallbackFlag(unittest.TestCase):
+  def test_tape_fallback_marks_score_not_exact(self):
+    from Macro import Tape
+    from Iterated_Expr import F_Omega
+    from Exp_Int import exp_int
+    from Big_Interval import BigInterval
+    from Iterated_Quick_Sim import Iterated_Simulator
+
+    class Block:
+      def __init__(self, symbol, num):
+        self.symbol, self.num = symbol, num
+
+    value = exp_int(2, 10 ** 6)
+
+    class Machine:
+      eval_symbol = staticmethod(lambda sym: value if sym == 1 else 0)
+      eval_state = staticmethod(lambda state: 5)
+
+    tape = Tape.Chain_Tape()
+    tape.tape = [[Block(0, 1), Block(1, F_Omega(3, 5))], [Block(0, 1)]]
+
+    class Fake(Iterated_Simulator):
+      def __init__(self):
+        self.tape = tape
+        self.machine = Machine()
+        self.state = 0
+        self.score_is_fallback = False
+
+    fake = Fake()
+    out = fake.get_nonzeros()
+    self.assertIsInstance(out, BigInterval)
+    self.assertTrue(fake.score_is_fallback)
+    self.assertTrue(tape.score_is_fallback)
 
 
 class TestCompactSymbolicOutput(unittest.TestCase):

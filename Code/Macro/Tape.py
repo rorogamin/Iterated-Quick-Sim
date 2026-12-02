@@ -294,6 +294,7 @@ class Chain_Tape:
     self.tape[0].append(Repeated_Symbol(init_symbol, InfNat()))
     self.tape[1].append(Repeated_Symbol(init_symbol, InfNat()))
     self.options = options
+    self.score_is_fallback = False
 
   def compressed_size(self):
     """Get compressed length of tape."""
@@ -340,6 +341,7 @@ class Chain_Tape:
     s1 = [x.copy() for x in self.tape[1]]
     new.tape = [s0, s1]
     new.options = self.options
+    new.score_is_fallback = getattr(self, "score_is_fallback", False)
     return new
 
   def get_nonzeros(self, eval_symbol, state_value):
@@ -353,6 +355,7 @@ class Chain_Tape:
             terms.append(val * block.num)
       return sum(terms, 0)
     except (ExpIntGaveUp, IteratedExprGaveUp):
+      self.score_is_fallback = True
       return _safe_big_interval_sum(terms)
 
   def get_span(self, machine, state):
@@ -368,6 +371,7 @@ class Chain_Tape:
         terms.append(block_size(state.back_symbol))
       return sum(terms, 0)
     except (ExpIntGaveUp, IteratedExprGaveUp):
+      self.score_is_fallback = True
       return _safe_big_interval_sum(terms)
 
   def _record_motif_mod(self, side, idx):
