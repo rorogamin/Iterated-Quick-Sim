@@ -183,7 +183,7 @@ print(sim.op_state, summary["proof_classification"])
 
 ## 6. Running the Test Suite & Changelog (`v1.0.22`)
 
-Run the full test suite (35 files, 359 tests) from `Code/`:
+Run the full test suite (35 files, 361 tests) from `Code/`:
 
 ```bash
 python3 -O -m unittest discover -s . -p "test_*.py"

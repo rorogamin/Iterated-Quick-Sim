@@ -4,7 +4,8 @@ Func types used by Rules in Proof_System.
 
 from Algebraic_Expression import Expression, VariableToExpression, variables
 from Exp_Int import ExpInt, ExpIntGaveUp, exp_int
-from Iterated_Expression import Iterated_Expression, Iterated_Math, IteratedExprGaveUp
+from Iterated_Expression import Iterated_Expression, IteratedExprGaveUp
+from NatExpr import NatExpr
 
 
 def ceil_div(a, b):
@@ -114,10 +115,17 @@ class Mult_Func(Func):
     min_no_decr = ceil_div(-self.const, self.coef - 1)
     return max(min, min_no_decr)
 
+  def _iterated_fallback(self, start, num_reps):
+    # x -> coef*x + const applied num_reps times is exactly the closed form,
+    # and needs no product or division representation.
+    return Iterated_Expression(self.expr, self.var, start, num_reps)
+
   def apply_rep(self, start, num_reps):
     # a --(1)--> (m+1) a + c  =>  a --(n)--> ((am + c) m^n - c) / m
     m = self.coef - 1
     a = start
+    if isinstance(num_reps, int) and num_reps == 0:
+      return a
     if m == 0:
       # coef == 1: x -> x + const, so n reps is a + n*const.  The closed form
       # below divides by m and exp_int(base=1, ...) is degenerate.
@@ -134,8 +142,8 @@ class Mult_Func(Func):
       # m_n = 2^f_{ω+1}(...)): the expression system has no product type.  But the
       # iterated form `x -> coef*x + const` applied `num_reps` times is the same
       # function exactly and needs no product.
-      return Iterated_Expression(self.expr, self.var, a, num_reps)
-    assert isinstance(numer, (int, ExpInt, Expression, Iterated_Math)), numer
+      return self._iterated_fallback(a, num_reps)
+    assert isinstance(numer, (int, NatExpr, Expression)), numer
     if isinstance(numer, int):
       q, r = divmod(numer, m)
       if r != 0:
@@ -146,4 +154,4 @@ class Mult_Func(Func):
     except (IteratedExprGaveUp, ExpIntGaveUp):
       # The closed form's division can be unrepresentable as well (e.g. division
       # of an Iterated_Math); the iterated form is still the same function.
-      return Iterated_Expression(self.expr, self.var, a, num_reps)
+      return self._iterated_fallback(a, num_reps)

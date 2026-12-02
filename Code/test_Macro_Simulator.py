@@ -327,6 +327,25 @@ class MacroSimulatorTest(unittest.TestCase):
     finally:
       Exp_Int.MAX_DEPTH = orig_max_depth
 
+  def test_depth_cap_falls_back_to_iterated_form(self):
+    # The 7-state machine that used to abort at MAX_DEPTH=5 now survives the
+    # cap through Mult_Func's iterated fallback and only runs out of loops.
+    orig_max_depth = Exp_Int.MAX_DEPTH
+    try:
+      Exp_Int.MAX_DEPTH = 5
+      self.options.prover_level = Proof_System.ProverLevel.ITERATED
+      self.options.block_size = 4
+      self.options.max_loops = 50_000
+      tm = IO.parse_tm("1RB0LE_0RC1RA_1RD1RB_0LD1LE_0LF1LA_1RG1LF_---0LC")
+      tm_enum = TM_Enum.TM_Enum(tm, allow_no_halt=False)
+      tm_record = TM_Record.TM_Record(tm_enum=tm_enum)
+      Macro_Simulator.run_options(tm_record, self.options)
+      sim_info = tm_record.proto.filter.simulator
+      self.assertEqual(sim_info.result.WhichOneof("exit_condition"), "unknown_info")
+      self.assertEqual(sim_info.result.unknown_info.WhichOneof("reason"), "over_loops")
+    finally:
+      Exp_Int.MAX_DEPTH = orig_max_depth
+
   def test_total_loops_budget_and_fail_fast(self):
     # Find when ack34 starts a large prover proof (e.g. Level-4 rule taking > 1000 prover loops),
     # then set max_loops mid-proof to verify that both run_options() and loop_seek() fail fast.

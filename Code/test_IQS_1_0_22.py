@@ -130,6 +130,14 @@ class TestTransfiniteMultFunc(unittest.TestCase):
     self.assertTrue(data["score_exact"])
 
 
+  def test_mult_func_zero_reps_returns_start(self):
+    # Zero applications is the start itself, even when the start is symbolic.
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import F_Omega, Variable
+
+    start = F_Omega(3, 5)
+    self.assertIs(Mult_Func(Variable(), 0, 2, 4).apply_rep(start, 0), start)
+
   def test_mult_func_coef_one_is_additive(self):
     # coef == 1 is x -> x + const; the closed form divides by coef - 1.
     from Macro.Rule_Func import Mult_Func
