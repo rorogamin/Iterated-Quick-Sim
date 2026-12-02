@@ -137,6 +137,33 @@ class TestTransfiniteMultFunc(unittest.TestCase):
 
     self.assertEqual(Mult_Func(Variable(), 0, 1, 5).apply_rep(3, 4), 23)
 
+  def test_mult_func_coef_one_negative_const_rejected(self):
+    # coef=1 with const<0 is decreasing; it used to divide by coef-1 in compute_min.
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import Variable
+
+    with self.assertRaises(ValueError):
+      Mult_Func(Variable(), 0, 1, -5)
+
+  def test_mult_func_depth_cap_falls_back(self):
+    # The ExpInt depth cap can strike while building m_n, not just at the product.
+    import Exp_Int
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import Variable
+    from Iterated_Expression import Iterated_Expression
+
+    old_depth = Exp_Int.MAX_DEPTH
+    try:
+      Exp_Int.MAX_DEPTH = 10_000
+      reps = 1
+      for _ in range(60):
+        reps = Exp_Int.exp_int(2, reps)
+      Exp_Int.MAX_DEPTH = 50
+      out = Mult_Func(Variable(), 0, 2, 4).apply_rep(1, reps)
+      self.assertIsInstance(out, Iterated_Expression)
+    finally:
+      Exp_Int.MAX_DEPTH = old_depth
+
 
 class TestExpIntTrivialBases(unittest.TestCase):
   def test_exp_int_does_not_hang_on_base_one_or_zero(self):
@@ -162,8 +189,11 @@ class TestTapeSymbolicArithmeticFallback(unittest.TestCase):
     tape = Tape.Chain_Tape()
     tape.tape = [[Block(0, 1), Block(1, F_Omega(3, 5))], [Block(0, 1)]]
     value = exp_int(2, 10 ** 6)
-    out = tape.get_nonzeros(lambda sym: value if sym == 1 else 0, 0)
+    out = tape.get_nonzeros(lambda sym: value if sym == 1 else 0, 5)
     self.assertIsInstance(out, BigInterval)
+    # The 5 is kept; the unrepresentable product is dropped, not crashed on.
+    self.assertEqual(out.lower.try_eval(), 5)
+    self.assertEqual(out.upper.try_eval(), 5)
 
 
 class TestCompactSymbolicOutput(unittest.TestCase):

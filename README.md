@@ -183,7 +183,7 @@ print(sim.op_state, summary["proof_classification"])
 
 ## 6. Running the Test Suite & Changelog (`v1.0.22`)
 
-Run the full test suite (35 files, 357 tests) from `Code/`:
+Run the full test suite (35 files, 359 tests) from `Code/`:
 
 ```bash
 python3 -O -m unittest discover -s . -p "test_*.py"
@@ -205,7 +205,7 @@ This release also includes the external bug-pass changes: strict integer validat
 
 ### Local fix (`v1.0.22`, post-release)
 1. **A transfinite block count crashed on a Level-(ω+1) × Level-ω product (`Macro/Rule_Func.py`)**: `Mult_Func.apply_rep` built its closed form `((a*m + c) * m^n - c) / m`. When the block count `a` is `f_ω(...)` and `m^n = 2^{f_{ω+1}(...)}`, the expression system has no product type, so it raised `IteratedExprGaveUp` ("Cannot multiply SymLinearCombo by ...") and the run exited `EXPRESSION_TOO_COMPLEX`. The affine map `x -> coef*x + const` applied `num_reps` times is the same function exactly, so `apply_rep` now falls back to `Iterated_Expression(self.expr, self.var, a, num_reps)` when the closed form cannot be built. Found on the BB(3,5) machine `4RB3RA1LC2RB1RZ_3LC3LA4LA2RB3LB_3RA1LA3LC2RC4LB`, which now halts at 2,617 loops with `~ f^(f_ω(5))_ω(f^2_ω(5))` instead of failing at 2,609. Regression tests: `TestTransfiniteMultFunc` in `test_IQS_1_0_22.py`.
-2. **`exp_int` hung on base 0 or 1 (`Exp_Int.py`)**: `exp_int(1, n)` and `exp_int(0, n)` built an `ExpTerm` whose normalization never terminates, so any caller hung (a `Mult_Func` with `coef=1` reached it through `apply_rep`). Both bases now return immediately, and `Mult_Func.apply_rep` handles `coef=1` as the additive map `x -> x + const` (`a + n*const`). The closed form's final division now also falls back to the iterated form when the division itself has no representation (e.g. an `Iterated_Math` divmod give-up). Tests: `TestExpIntTrivialBases`, `test_mult_func_coef_one_is_additive`.
+2. **`exp_int` hung on base 0 or 1 (`Exp_Int.py`)**: `exp_int(1, n)` and `exp_int(0, n)` built an `ExpTerm` whose normalization never terminates, so any caller hung (a `Mult_Func` with `coef=1` reached it through `apply_rep`). Both bases now return immediately, and `Mult_Func.apply_rep` handles `coef=1` as the additive map `x -> x + const` (`a + n*const`), while `coef=1` with a negative constant is rejected instead of dividing by zero. The closed form's `m_n` construction, product and final division all fall back to the iterated form when the expression system gives up (including the ExpInt depth cap, which used to abort a run at `exp_int`). Tests: `TestExpIntTrivialBases`, `test_mult_func_coef_one_is_additive`, `test_mult_func_coef_one_negative_const_rejected`, `test_mult_func_depth_cap_falls_back`.
 3. **Symbolic tape arithmetic escaped the score fallback (`Macro/Tape.py`)**: `Chain_Tape.get_nonzeros`, `get_span` and `get_macro_size` caught only `ExpIntGaveUp`, so an `IteratedExprGaveUp` from `symbol_value * block_count` propagated out of the tape (the CLI's own override caught it and set `score_exact: false`, but direct tape users crashed). All three now catch both, and `_safe_big_interval_sum` keeps a lower bound when a term has no `BigInterval` form. Test: `TestTapeSymbolicArithmeticFallback`.
 
 ### Local fix (`v1.0.21.11`, CR-10)

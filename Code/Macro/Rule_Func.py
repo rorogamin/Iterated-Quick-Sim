@@ -109,9 +109,10 @@ class Mult_Func(Func):
     #   m x + b >= x -> x >= -b / (m-1)
     if self.const >= 0:
       return min
-    else:
-      min_no_decr = ceil_div(-self.const, self.coef - 1)
-      return max(min, min_no_decr)
+    if self.coef == 1:
+      raise ValueError("Mult_Func with coef=1 and negative const is decreasing; use Subtract_Func")
+    min_no_decr = ceil_div(-self.const, self.coef - 1)
+    return max(min, min_no_decr)
 
   def apply_rep(self, start, num_reps):
     # a --(1)--> (m+1) a + c  =>  a --(n)--> ((am + c) m^n - c) / m
@@ -122,9 +123,10 @@ class Mult_Func(Func):
       # below divides by m and exp_int(base=1, ...) is degenerate.
       return a + num_reps * self.const
     # We use a custom integer class for this since `num_reps` can
-    # be very large!
-    m_n = exp_int(base=self.coef, exponent=num_reps)
+    # be very large!  Building it can give up too (e.g. the ExpInt depth cap),
+    # so it belongs in the same fallback as the product.
     try:
+      m_n = exp_int(base=self.coef, exponent=num_reps)
       numer = (a * m + self.const) * m_n - self.const
     except (IteratedExprGaveUp, ExpIntGaveUp):
       # The closed form multiplies the block count `a` by `m_n`.  That product has

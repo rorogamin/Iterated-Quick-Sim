@@ -300,13 +300,17 @@ class MacroSimulatorTest(unittest.TestCase):
     Macro_Simulator.run_options(tm_record, self.options)
 
   def test_expression_too_complex(self):
+    # The original 7-state machine now survives a low cap through the
+    # Mult_Func iterated fallback.  This machine still gives up where the
+    # symbolic expression cannot be evaluated, which is the reporting path
+    # this test guards.
     orig_max_depth = Exp_Int.MAX_DEPTH
     try:
       Exp_Int.MAX_DEPTH = 5
       self.options.prover_level = Proof_System.ProverLevel.ITERATED
       self.options.block_size = 4
       self.options.max_loops = 50_000
-      tm = IO.parse_tm("1RB0LE_0RC1RA_1RD1RB_0LD1LE_0LF1LA_1RG1LF_---0LC")
+      tm = IO.parse_tm("1RB3RA3LA1LA5RB4LA_2LA2RB4RA1RB0LB---")
       tm_enum = TM_Enum.TM_Enum(tm, allow_no_halt=False)
       tm_record = TM_Record.TM_Record(tm_enum=tm_enum)
       Macro_Simulator.run_options(tm_record, self.options)
@@ -317,7 +321,7 @@ class MacroSimulatorTest(unittest.TestCase):
         "over_expression_too_complex",
       )
       self.assertIn(
-        "Too many layers of ExpInt",
+        "Cannot evaluate sign of ExpInt",
         sim_info.result.unknown_info.over_expression_too_complex.detail,
       )
     finally:

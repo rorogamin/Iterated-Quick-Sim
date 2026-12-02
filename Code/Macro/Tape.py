@@ -307,7 +307,7 @@ class Chain_Tape:
     except (ExpIntGaveUp, IteratedExprGaveUp):
       try:
         return max(blocks, default=0)
-      except TypeError:
+      except (TypeError, ExpIntGaveUp, IteratedExprGaveUp):
         return blocks[0] if blocks else 0
 
   def __eq__(self, other):
