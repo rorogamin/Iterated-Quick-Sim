@@ -85,6 +85,87 @@ class TestLinearRuleSymbolicBlock(unittest.TestCase):
     self.assertEqual(json.loads(p.stdout.strip().splitlines()[-1])["status"], "OVER_LOOPS")
 
 
+class TestTransfiniteMultFunc(unittest.TestCase):
+  def test_mult_func_falls_back_to_iterated_expression(self):
+    # Regression: a Level-(omega+1) repeat count times an f_omega block count has no
+    # product representation; the iterated form must be used instead of raising.
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import Variable, F_Omega, F_Omega_Plus_1
+    from Iterated_Expression import Iterated_Expression
+
+    f = Mult_Func(Variable(), 0, 2, 4)
+    start = F_Omega(7, 2 * F_Omega_Plus_1(10, 5) + 1)
+    reps = F_Omega_Plus_1(10, 5)
+    out = f.apply_rep(start, reps)
+    self.assertIsInstance(out, Iterated_Expression)
+
+  def test_closed_form_matches_iterated_expression(self):
+    # x -> 2x + 4 applied n times is 5*2^n - 4; the fallback must agree with it.
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import Variable
+    from Iterated_Expression import Iterated_Expression
+    from NatExpr import to_BigInterval
+
+    f = Mult_Func(Variable(), 0, 2, 4)
+    for n in (0, 1, 3, 5):
+      expected = 5 * 2 ** n - 4
+      for expr in (f.apply_rep(1, n), Iterated_Expression(f.expr, f.var, 1, n)):
+        bound = to_BigInterval(expr)
+        self.assertEqual(bound.lower.try_eval(), expected)
+        self.assertEqual(bound.upper.try_eval(), expected)
+
+  def test_bb35_transfinite_block_count_machine_halts(self):
+    # Regression: this machine hit "Cannot multiply SymLinearCombo by 2^f_{omega+1}(...)"
+    # and exited EXPRESSION_TOO_COMPLEX at loop 2,609; it must halt at 2,617.
+    tm = "4RB3RA1LC2RB1RZ_3LC3LA4LA2RB3LB_3RA1LA3LC2RC4LB"
+    p = subprocess.run(
+      [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "--json"],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=120,
+    )
+    self.assertNotIn("Traceback", p.stderr)
+    self.assertEqual(p.returncode, 0, p.stderr)
+    data = json.loads(p.stdout.strip().splitlines()[-1])
+    self.assertEqual(data["status"], "HALT")
+    self.assertEqual(data["total_loops"], 2617)
+    self.assertTrue(data["score_exact"])
+
+
+  def test_mult_func_coef_one_is_additive(self):
+    # coef == 1 is x -> x + const; the closed form divides by coef - 1.
+    from Macro.Rule_Func import Mult_Func
+    from Iterated_Expr import Variable
+
+    self.assertEqual(Mult_Func(Variable(), 0, 1, 5).apply_rep(3, 4), 23)
+
+
+class TestExpIntTrivialBases(unittest.TestCase):
+  def test_exp_int_does_not_hang_on_base_one_or_zero(self):
+    # 1^n and 0^n used to construct an ExpTerm and hang in normalization.
+    from Exp_Int import exp_int
+
+    self.assertEqual(exp_int(1, 10 ** 6), 1)
+    self.assertEqual(exp_int(0, 5), 0)
+
+
+class TestTapeSymbolicArithmeticFallback(unittest.TestCase):
+  def test_symbolic_block_count_does_not_crash_get_nonzeros(self):
+    from Macro import Tape
+    from Iterated_Expr import F_Omega
+    from Exp_Int import exp_int
+    from Big_Interval import BigInterval
+
+    class Block:
+      def __init__(self, symbol, num):
+        self.symbol = symbol
+        self.num = num
+
+    tape = Tape.Chain_Tape()
+    tape.tape = [[Block(0, 1), Block(1, F_Omega(3, 5))], [Block(0, 1)]]
+    value = exp_int(2, 10 ** 6)
+    out = tape.get_nonzeros(lambda sym: value if sym == 1 else 0, 0)
+    self.assertIsInstance(out, BigInterval)
+
+
 class TestCompactSymbolicOutput(unittest.TestCase):
   def test_champion_latex_uses_compact_number(self):
     p = subprocess.run(

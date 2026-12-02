@@ -41,6 +41,12 @@ def exp_int(base: int, exponent: int | ExpInt | Expression) -> ExpInt:
 
   if exponent == 0:
     return 1
+  # Trivial bases: 1^n == 1 and 0^n == 0 for n > 0.  Constructing an ExpTerm
+  # for these bases hangs in normalization, so answer before building one.
+  if base == 1:
+    return 1
+  if base == 0:
+    return 0
 
   return ExpInt([ExpTerm(base=base, coef=1, exponent=exponent)], const=0, denom=1)
 

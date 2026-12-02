@@ -10,8 +10,22 @@ import sys
 sys.path.append("..")
 from Big_Interval import BigInterval
 from Exp_Int import ExpIntGaveUp
+from Iterated_Expression import IteratedExprGaveUp
 from NatExpr import NatExpr, InfNat, approx_or_full_str, to_BigInterval
 from Macro.Turing_Machine import block_size
+
+
+def _safe_big_interval_sum(terms):
+  """Lower-bound a symbolic sum when exact arithmetic gives up."""
+  total = BigInterval(0)
+  for term in terms:
+    try:
+      total = total + to_BigInterval(term)
+    except (ExpIntGaveUp, IteratedExprGaveUp, NotImplementedError, TypeError, ValueError):
+      # A term with no BigInterval form cannot be bounded; skipping it keeps the
+      # result a lower bound, which is all the fallback promises.
+      continue
+  return total
 
 
 # Useful Tool
@@ -290,8 +304,11 @@ class Chain_Tape:
     blocks = [block.num for block in self.tape[0][1:]] + [block.num for block in self.tape[1][1:]]
     try:
       return sum(blocks, 0)
-    except ExpIntGaveUp:
-      return max(blocks, default=0)
+    except (ExpIntGaveUp, IteratedExprGaveUp):
+      try:
+        return max(blocks, default=0)
+      except TypeError:
+        return blocks[0] if blocks else 0
 
   def __eq__(self, other):
     return isinstance(other, self.__class__) and other.dir == self.dir and other.tape == self.tape
@@ -328,30 +345,30 @@ class Chain_Tape:
   def get_nonzeros(self, eval_symbol, state_value):
     """Return number of nonzero symbols on the tape."""
     terms = [state_value]
-    for dir in range(2):
-      for block in self.tape[dir]:
-        val = eval_motif_symbol(block.symbol, eval_symbol)
-        if val:
-          terms.append(val * block.num)
     try:
+      for dir in range(2):
+        for block in self.tape[dir]:
+          val = eval_motif_symbol(block.symbol, eval_symbol)
+          if val:
+            terms.append(val * block.num)
       return sum(terms, 0)
-    except ExpIntGaveUp:
-      return sum((to_BigInterval(t) for t in terms), BigInterval(0))
+    except (ExpIntGaveUp, IteratedExprGaveUp):
+      return _safe_big_interval_sum(terms)
 
   def get_span(self, machine, state):
     """Return the number of base symbols from the first non-zero to the last."""
     # TODO: Tweak this by not counting leading 0s or trailing 0s
     terms = []
-    for half in (self.tape[0][1:], self.tape[1][1:]):
-      for block in half:
-        bs = motif_block_size(block.symbol)
-        terms.append(bs * block.num)
-    if state and hasattr(state, "back_symbol"):
-      terms.append(block_size(state.back_symbol))
     try:
+      for half in (self.tape[0][1:], self.tape[1][1:]):
+        for block in half:
+          bs = motif_block_size(block.symbol)
+          terms.append(bs * block.num)
+      if state and hasattr(state, "back_symbol"):
+        terms.append(block_size(state.back_symbol))
       return sum(terms, 0)
-    except ExpIntGaveUp:
-      return sum((to_BigInterval(t) for t in terms), BigInterval(0))
+    except (ExpIntGaveUp, IteratedExprGaveUp):
+      return _safe_big_interval_sum(terms)
 
   def _record_motif_mod(self, side, idx):
     if idx is None:

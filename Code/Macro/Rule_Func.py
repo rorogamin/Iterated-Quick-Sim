@@ -3,8 +3,8 @@ Func types used by Rules in Proof_System.
 """
 
 from Algebraic_Expression import Expression, VariableToExpression, variables
-from Exp_Int import ExpInt, exp_int
-from Iterated_Expression import Iterated_Expression, Iterated_Math
+from Exp_Int import ExpInt, ExpIntGaveUp, exp_int
+from Iterated_Expression import Iterated_Expression, Iterated_Math, IteratedExprGaveUp
 
 
 def ceil_div(a, b):
@@ -117,14 +117,31 @@ class Mult_Func(Func):
     # a --(1)--> (m+1) a + c  =>  a --(n)--> ((am + c) m^n - c) / m
     m = self.coef - 1
     a = start
+    if m == 0:
+      # coef == 1: x -> x + const, so n reps is a + n*const.  The closed form
+      # below divides by m and exp_int(base=1, ...) is degenerate.
+      return a + num_reps * self.const
     # We use a custom integer class for this since `num_reps` can
     # be very large!
     m_n = exp_int(base=self.coef, exponent=num_reps)
-    numer = (a * m + self.const) * m_n - self.const
+    try:
+      numer = (a * m + self.const) * m_n - self.const
+    except (IteratedExprGaveUp, ExpIntGaveUp):
+      # The closed form multiplies the block count `a` by `m_n`.  That product has
+      # no representation when `a` is transfinite (e.g. a = f_ω(...) and
+      # m_n = 2^f_{ω+1}(...)): the expression system has no product type.  But the
+      # iterated form `x -> coef*x + const` applied `num_reps` times is the same
+      # function exactly and needs no product.
+      return Iterated_Expression(self.expr, self.var, a, num_reps)
     assert isinstance(numer, (int, ExpInt, Expression, Iterated_Math)), numer
     if isinstance(numer, int):
       q, r = divmod(numer, m)
       if r != 0:
         raise ValueError(f"Non-exact division in Rule_Func: ({numer}) % {m} == {r}")
       return q
-    return numer / m
+    try:
+      return numer / m
+    except (IteratedExprGaveUp, ExpIntGaveUp):
+      # The closed form's division can be unrepresentable as well (e.g. division
+      # of an Iterated_Math); the iterated form is still the same function.
+      return Iterated_Expression(self.expr, self.var, a, num_reps)
