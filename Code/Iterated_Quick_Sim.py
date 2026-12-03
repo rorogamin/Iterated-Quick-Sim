@@ -22,12 +22,13 @@ import Halting_Lib
 import IO
 from IO import StdText
 import io_pb2
+import TM_Print
 from Iterated_Expr import OrdinalLevel, SymbolicFGHExpr, expr_to_dict
 from Iterated_Expression import IteratedExprGaveUp
 from Macro import Block_Finder, Iterated_Proof_System, Proof_System, Simulator, Tape, Turing_Machine
 from NatExpr import approx_and_full_str, approx_str, uparrow_sort_key
 
-IQS_VERSION = "1.0.22"
+IQS_VERSION = "1.0.22.1"
 
 
 class Iterated_Simulator(Simulator.Simulator):
@@ -64,13 +65,29 @@ class Iterated_Simulator(Simulator.Simulator):
     else:
       self.prover = None
 
-  _ARITH_FALLBACK_ERRORS = (TypeError, ValueError, OverflowError, NotImplementedError, Exp_Int.ExpIntGaveUp, IteratedExprGaveUp)
+  _ARITH_FALLBACK_ERRORS = (
+    TypeError, ValueError, OverflowError, NotImplementedError,
+    Exp_Int.ExpIntException, Exp_Int.ExpIntGaveUp, IteratedExprGaveUp,
+  )
 
-  def _update_tape_size_record(self, delta=None, recompute=False):
+  def _update_span(self, delta=None, recompute=False):
     try:
-      super()._update_tape_size_record(delta=delta, recompute=recompute)
+      super()._update_span(delta=delta, recompute=recompute)
     except self._ARITH_FALLBACK_ERRORS:
-      pass
+      # Keep a conservative lower bound instead of silently dropping the update.
+      span = self._cur_span
+      if isinstance(span, int) and span == 0:
+        try:
+          span = self.tape.get_macro_size()
+        except self._ARITH_FALLBACK_ERRORS:
+          return
+      try:
+        extra = self._backsymbol_extra()
+        eff_span = span + extra if extra else span
+      except self._ARITH_FALLBACK_ERRORS:
+        eff_span = span
+      if isinstance(self._max_span, int) and self._max_span == 0:
+        self._max_span = eff_span
 
   @classmethod
   def _safe_sum_terms(cls, terms):
@@ -128,47 +145,68 @@ class Iterated_Simulator(Simulator.Simulator):
         terms.append(Turing_Machine.block_size(self.state.back_symbol))
       return self._safe_sum_terms(terms)
 
+  def _ordinal_floor(self) -> int:
+    return int(getattr(getattr(self, "prover", None), "max_omega_level", 0) or 0)
+
+  def _rules_by_level(self) -> dict[str, int]:
+    by_ordinal = getattr(self.prover, "num_rules_by_ordinal", None) if self.prover else None
+    if by_ordinal:
+      items = sorted(by_ordinal.items(), key=lambda kv: _ordinal_key(kv[0]), reverse=True)
+      return {str(level): count for level, count in items}
+    by_level = getattr(self.prover, "num_rules_by_level", {}) if self.prover else {}
+    return {str(level): by_level[level] for level in sorted(by_level, reverse=True)}
+
+  def _max_span_str(self) -> str:
+    floor = self._ordinal_floor()
+    try:
+      return approx_and_full_str(
+        self.get_max_span(),
+        max_chars=100,
+        use_big_interval=self.use_big_interval,
+        ordinal_floor=floor,
+      )
+    except Exception:
+      return "N/A"
+
   def print_steps(self):
     print()
-    print("         Steps:                     Times Applied:")
-    print(Simulator.template("Total:", self.step_num, self.total_loops, use_big_interval=self.use_big_interval))
+    total = int(self.total_loops)
+    if total == 0:
+      print("Loops: 0")
+    else:
+      prover_loops = int(self.prover.num_loops) if self.prover else 0
+      base_loops = max(
+        0, total - self.num_macro_moves - self.num_chain_moves - self.num_rule_moves - prover_loops
+      )
+      parts = [
+        f"{100 * base_loops / total:.0f}% Base",
+        f"{100 * self.num_macro_moves / total:.0f}% Macro",
+        f"{100 * self.num_chain_moves / total:.0f}% Chain",
+      ]
+      if self.prover:
+        parts.append(f"{100 * prover_loops / total:.0f}% Prover")
+        parts.append(f"{100 * self.num_rule_moves / total:.0f}% Rule")
+      print(f"Loops: {total:_} ({', '.join(parts)})")
     if self.prover:
-      print(Simulator.template("Outer:", None, self.num_loops, use_big_interval=self.use_big_interval))
-      print(Simulator.template("Prover:", None, self.prover.num_loops, use_big_interval=self.use_big_interval))
-    print(Simulator.template("Macro:", self.steps_from_macro, self.num_macro_moves, use_big_interval=self.use_big_interval))
-    print(Simulator.template("Chain:", self.steps_from_chain, self.num_chain_moves, use_big_interval=self.use_big_interval))
-    if self.prover:
-      print(Simulator.template("Rule:", self.steps_from_rule, self.num_rule_moves, use_big_interval=self.use_big_interval))
       print("Rules proven:", self.prover.num_rules)
-      if hasattr(self.prover, "num_rules_by_ordinal"):
-        for ord_lvl in sorted(self.prover.num_rules_by_ordinal):
-          if ord_lvl.is_omega_plus_one:
-            continue
-          print(f"  Level {ord_lvl} rules:", self.prover.num_rules_by_ordinal[ord_lvl])
-      else:
-        for level in sorted(self.prover.num_rules_by_level):
-          print(f"  Level {level} rules:", self.prover.num_rules_by_level[level])
-      print("Iterated rules proven:", self.prover.num_linear_rules)
-      _om_rules = getattr(self.prover, "omega_rules", [])
-      _om_proven = sum(1 for _r in _om_rules if getattr(_r, "proof_status", "") == "PROVEN_BY_INDUCTION")
-      _om_heur = len(_om_rules) - _om_proven
-      _w1_rules = getattr(self.prover, "omega_plus_1_rules", [])
-      _om_lbl = "Level-ω (inner) rules proven" if _w1_rules else "Level-ω rules proven"
-      print(f"{_om_lbl}: {len(_om_rules)} (induction={_om_proven}, heuristic={_om_heur})")
-      if _w1_rules:
-        _w1_proven = sum(1 for _r in _w1_rules if getattr(_r, "proof_status", "HEURISTIC") == "PROVEN_BY_INDUCTION")
-        _w1_heur = len(_w1_rules) - _w1_proven
-        print(f"Level-(ω+1) rules proven: {len(_w1_rules)} (induction={_w1_proven}, heuristic={_w1_heur})")
-      _struct_lemmas = getattr(self, "structural_lemmas", [])
-      if _struct_lemmas:
-        print(f"Structural lemmas applied: {len(_struct_lemmas)}")
-      print("Iterations:", format_iteration_count(getattr(self.prover, "f_omega_iterations", 0)))
+      print("FGH iters:", format_iteration_count(getattr(self.prover, "f_omega_iterations", 0)))
+      print("Rules by level:", _format_rules_by_level(self._rules_by_level()))
+      if getattr(self.prover, "num_meta_diff_rules", 0):
+        print("  Meta diff rules (depth > 1):", self.prover.num_meta_diff_rules)
       print("Collatz rules:", self.prover.num_collatz_rules)
       if self.prover.num_duplicate_rules:
         print("Duplicate rules:", self.prover.num_duplicate_rules)
       print("Failed proofs:", self.prover.num_failed_proofs)
-      print(f"Prover num past configs: {len(self.prover.past_configs):_}")
-    print("Tape copies:", Tape.Chain_Tape.num_copies)
+      if self.prover.past_configs is not None:
+        print(f"Prover num past configs: {len(self.prover.past_configs):_}")
+      else:
+        print("Prover num past configs: 0")
+
+  def print_self(self):
+    self.print_steps()
+    print(f"Elapsed time: {time.time() - self.start_time:.3f}s")
+    print(self.tape.print_with_state(self.state, use_big_interval=self.use_big_interval))
+    print("Max Span:", self._max_span_str())
 
 
 
@@ -176,6 +214,8 @@ def format_iteration_count(val: Any) -> str:
   # Formats f_omega iteration counts cleanly, supporting exact ints as well as
   # up-arrow / tetration / FGH symbolic counts (e.g. 3^^83, ~ 10^^83, ~ 10 ↑↑↑ 5, f_ω(4, 4)).
   if isinstance(val, int):
+    if abs(val).bit_length() > 4096:
+      return f"~10^{abs(val).bit_length() * 0.3010299956639812:,.0f}"
     return str(val)
   if isinstance(val, str):
     return val
@@ -210,6 +250,20 @@ def format_iteration_count(val: Any) -> str:
   except Exception:
     u = getattr(val, "uparrow_size_approx", None)
     return f"~ uparrow{u}" if u is not None else "<expr>"
+
+
+def _ordinal_key(level: Any) -> tuple[int, int]:
+  if isinstance(level, int):
+    return (0, level)
+  return (
+    int(getattr(level, "omega_coeff", 0) or 0),
+    int(getattr(level, "finite_part", 0) or 0),
+  )
+
+
+def _format_rules_by_level(rules_by_level: dict[str, int]) -> str:
+  return "{" + ", ".join(f"{level}: {count:_}" for level, count in rules_by_level.items()) + "}"
+
 
 def _tm_to_tnf_string(base_machine: Turing_Machine.Simple_Machine) -> str:
   # Directly serialize Simple_Machine.trans_table to standard TNF string.
@@ -735,7 +789,11 @@ def main():
   machine.init_state = Turing_Machine.Simple_Machine_State(start_state)
 
   if not options.quiet and not options.json_output:
-    print(Turing_Machine.machine_ttable_to_str(machine))
+    if machine.num_states <= 10 and machine.num_symbols <= 10:
+      print()
+      print(TM_Print.tm_to_markdown(machine))
+    print(machine.ttable_str())
+    print()
 
   if getattr(options, "max_exp_depth", None):
     Exp_Int.MAX_DEPTH = int(options.max_exp_depth)
@@ -797,6 +855,13 @@ def main():
   # Monotone ordinal floor: the deepest integer level the prover actually applied.
   # A score must never print an f_ω index below it (f_k of a level-L value stays level L).
   ordinal_floor = int(getattr(getattr(sim, "prover", None), "max_omega_level", 0) or 0)
+  # A deep transfinite run's level can have millions of digits.  Emitting it as a
+  # JSON number expands the whole decimal form (memory + file size); keep the
+  # exact int only while it is small, otherwise report its magnitude.
+  if ordinal_floor.bit_length() > 4096:
+    _floor_out = f"~10^{ordinal_floor.bit_length() * 0.3010299956639812:,.0f}"
+  else:
+    _floor_out = ordinal_floor
 
   if getattr(options, "json_output", False):
     nz_val = sim.get_nonzeros()
@@ -816,7 +881,7 @@ def main():
       "steps": approx_str(sim.step_num) if (sim.compute_steps and sim.step_num is not None) else None,
       "steps_exact": _steps_exact,
       "nonzeros": approx_str(nz_val, ordinal_floor=ordinal_floor),
-      "omega_level_floor": ordinal_floor,
+      "omega_level_floor": _floor_out,
       "span": approx_str(sp_val, ordinal_floor=ordinal_floor),
       "score_exact": not bool(getattr(sim, "score_is_fallback", False)),
       "trace_truncated": bool(sim.prover and (getattr(sim.prover, "trace_truncated", False) or getattr(sim.prover, "_rules_truncated", False))),
@@ -844,7 +909,7 @@ def main():
         print("State: ", sim.op_details[0][1])
         print("Symbol:", sim.op_details[0][0])
     print("Nonzeros:", approx_and_full_str(sim.get_nonzeros(), max_chars=options.max_print_chars, ordinal_floor=ordinal_floor))
-    print("Span:    ", approx_and_full_str(sim.get_span(), max_chars=options.max_print_chars, ordinal_floor=ordinal_floor))
+    print("Max Span:", approx_and_full_str(sim.get_max_span(), max_chars=options.max_print_chars, ordinal_floor=ordinal_floor))
     if getattr(options, "latex", False):
       _nz_tex = sim.get_nonzeros()
       _nz_repr = str(_nz_tex)

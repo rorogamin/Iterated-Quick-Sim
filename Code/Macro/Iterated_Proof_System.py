@@ -2282,7 +2282,8 @@ class Iterated_Proof_System(Proof_System.Proof_System):
             "state": str(state),
             "direction": int(tape.dir),
             "m_reps": str(m_reps),
-            "k_final": str(k_final),
+            "k_final": (str(k_final) if not isinstance(k_final, int) or abs(k_final).bit_length() <= 4096
+                        else f"~10^{abs(k_final).bit_length() * 0.3010299956639812:,.0f}"),
           },
         )
       )

@@ -11,6 +11,7 @@ import Exp_Int
 import Halting_Lib
 import IO
 import io_pb2
+import TM_Print
 from NatExpr import approx_and_full_str
 from Macro import Block_Finder, Proof_System, Simulator, Turing_Machine
 
@@ -91,8 +92,8 @@ def run(machine, block_size, back, options):
       approx_and_full_str(sim.get_nonzeros(), max_chars=options.max_print_chars, use_big_interval=use_big_interval),
     )
     print(
-      "Span:    ",
-      approx_and_full_str(sim.get_span(), max_chars=options.max_print_chars, use_big_interval=use_big_interval),
+      "Max Span:",
+      approx_and_full_str(sim.get_max_span(), max_chars=options.max_print_chars, use_big_interval=use_big_interval),
     )
     if options.latex:
       print()
@@ -197,106 +198,9 @@ def table_to_str(table):
 
 
 if __name__ == "__main__":
-  # Parse command line options.
-  usage = "usage: %prog [options] tm"
-  parser = OptionParser(usage=usage)
-  # TODO: One variable for different levels of verbosity.
-  # TODO: Combine optparsers from MacroMachine, Enumerate and here.
-  parser.add_option("-q", "--quiet", action="store_true", help="Brief output")
-  parser.add_option(
-    "-v",
-    "--verbose",
-    action="store_true",
-    help="Print step-by-step information from simulator and prover (Overrides other --verbose-* flags).",
-  )
+  # This file is the base-simulator module, kept importable for compatibility;
+  # the supported CLI is Iterated_Quick_Sim.py.
+  import sys as _sys
 
-  parser.add_option(
-    "--max-loops",
-    type=int,
-    default=0,
-    help="Specify a maximum number of loops (0 for infinite). [Default: %default]",
-  )
-  parser.add_option(
-    "--bf-loops",
-    type=int,
-    default=10_000,
-    help="Number of steps to run Block Finder. [Default: %default]",
-  )
-  parser.add_option(
-    "--freeze-prover",
-    action="store_true",
-    help="Stop trying to prove new rules after first print.",
-  )
-
-  parser.add_option(
-    "--start-state",
-    "-s",
-    default="A",
-    help="Override start state [Default %default].",
-  )
-
-  parser.add_option("--max-steps-in-block", type=int, default=1_000_000, help="[Default: %default]")
-  parser.add_option("--max-steps-in-backsymbol", type=int, default=1_000, help="[Default: %default]")
-
-  parser.add_option(
-    "--print-time",
-    type=float,
-    default=5.0,
-    metavar="SECONDS",
-    help="Print update every SECONDS [Default %default].",
-  )
-  parser.add_option("--print-macro-ttable", action="store_true")
-  parser.add_option(
-    "--max-print-chars",
-    type=int,
-    default=10_000,
-    help="Maximum characters to print for final Steps/Nonzeros formulas (0 for unlimited) [Default: %default].",
-  )
-  parser.add_option(
-    "--print-full-result",
-    action="store_const",
-    const=0,
-    dest="max_print_chars",
-    help="Print the full final Steps/Nonzeros formulas regardless of length.",
-  )
-  parser.add_option("--latex", action="store_true", help="Print score in LaTeX math format")
-
-  parser.add_option(
-    "--manual",
-    action="store_true",
-    help="Don't run any simulation, just set up simulator "
-    "and quit. (Run as python -i Quick_Sim.py to interactively "
-    "run simulation.)",
-  )
-
-  Simulator.add_option_group(parser, default_prover_level=Proof_System.MAX_PROVER_LEVEL)
-  Block_Finder.add_option_group(parser)
-
-  (options, args) = parser.parse_args()
-
-  options.verbose_block_finder = True
-  if options.quiet:
-    options.verbose_simulator = False
-    options.verbose_prover = False
-  elif options.verbose:
-    options.verbose_simulator = True
-    options.verbose_prover = True
-
-  if len(args) != 1:
-    parser.error("Must have at least one argument, machine_file")
-  machine = IO.get_tm(args[0])
-
-  # Override start state
-  start_state = ord(options.start_state) - ord("A")
-  assert 0 <= start_state < machine.num_states, start_state
-  machine.init_state = Turing_Machine.Simple_Machine_State(start_state)
-
-  if not options.quiet:
-    print(Turing_Machine.machine_ttable_to_str(machine))
-
-  run(
-    machine,
-    options.block_size,
-    options.backsymbol,
-    options,
-  )
+  print("Wrong script -- run Iterated_Quick_Sim.py for the Iterated version.", file=_sys.stderr)
+  raise SystemExit(2)

@@ -16,7 +16,7 @@ import Exp_Int
 from Exp_Int import ExpIntException, ExpIntGaveUp
 import Iterated_Expression
 from Iterated_Expression import IteratedExprGaveUp
-from NatExpr import approx_and_full_str, approx_str, big_interval_str
+from NatExpr import approx_and_full_str, cmp_expr
 from Macro import Proof_System, Tape, Turing_Machine
 from Macro.Turing_Machine import LEFT, RIGHT
 
@@ -118,9 +118,9 @@ class Simulator:
       is_base_simulator and bool(self.prover) and getattr(options, "only_record_configs", False)
     )
     self.on_record_span = None
-    self._cur_tape_size = self.tape.get_macro_size() if init_tape else 0
-    self._max_tape_size = self._cur_tape_size
-    self._max_effective_tape_size = (self._cur_tape_size + self._backsymbol_extra()) if init_tape else 0
+    # Finite macro-cell span (get_max_span() scales by block_size).
+    self._cur_span = self.tape.get_macro_size() if init_tape else 0
+    self._max_span = self._cur_span
     self._last_step_was_record = False
 
     # Stats
@@ -202,46 +202,31 @@ class Simulator:
       return 0
     return 1
 
-  def _update_tape_size_record(self, delta=None, recompute=False):
-    """Update tracked finite macro cell count and flag new record-breaking sizes."""
-    if not self.is_base_simulator or (not self.only_record_configs and self.on_record_span is None):
+  def _update_span(self, delta=None, recompute=False):
+    """Update tracked finite macro span and flag new record-breaking spans."""
+    if not self.is_base_simulator:
       return
     if recompute:
-      new_size = self.tape.get_macro_size()
-      try:
-        grew = new_size > self._cur_tape_size
-      except (ExpIntGaveUp, ExpIntException, IteratedExprGaveUp):
-        grew = True
-      self._cur_tape_size = new_size
+      new_span = self.tape.get_macro_size()
+      grew = cmp_expr(new_span, self._cur_span) >= 0
+      self._cur_span = new_span
     elif delta is not None:
       if delta:
         try:
-          self._cur_tape_size += delta
+          self._cur_span += delta
         except (ExpIntGaveUp, ExpIntException, IteratedExprGaveUp):
-          self._cur_tape_size = self.tape.get_macro_size()
-      try:
-        grew = delta > 0
-      except (ExpIntGaveUp, ExpIntException, IteratedExprGaveUp):
-        grew = True
+          self._cur_span = self.tape.get_macro_size()
+      grew = delta > 0
     else:
       return
-    if grew:
-      try:
-        beat_max = self._cur_tape_size > self._max_tape_size
-      except (ExpIntGaveUp, ExpIntException, IteratedExprGaveUp):
-        beat_max = True
-      if beat_max:
-        self._max_tape_size = self._cur_tape_size
-        if self.only_record_configs:
+    if grew or self._max_span == 0:
+      extra = self._backsymbol_extra()
+      eff_span = self._cur_span + extra if extra else self._cur_span
+      c = cmp_expr(eff_span, self._max_span)
+      if c >= 0:
+        self._max_span = eff_span
+        if self.only_record_configs and c > 0:
           self._last_step_was_record = True
-    if grew or self._max_effective_tape_size == 0:
-      eff_size = self._cur_tape_size + self._backsymbol_extra()
-      try:
-        beat_eff = eff_size > self._max_effective_tape_size
-      except (ExpIntGaveUp, ExpIntException, IteratedExprGaveUp):
-        beat_eff = True
-      if beat_eff:
-        self._max_effective_tape_size = eff_size
         if self.on_record_span is not None:
           self.on_record_span(self)
 
@@ -298,7 +283,7 @@ class Simulator:
             )
 
         self.tape = prover_result.new_tape
-        self._update_tape_size_record(recompute=True)
+        self._update_span(recompute=True)
         self.num_rule_moves += 1
         if prover_result.num_base_steps is None:
           self.cancel_step_counting()
@@ -349,7 +334,7 @@ class Simulator:
         self.inf_recur_states = list(trans.states_last_seen.keys())
         return
       if self.is_base_simulator and absorbed_to_inf:
-        self._update_tape_size_record(delta=-num_reps)
+        self._update_span(delta=-num_reps)
       if self.min_untouched_prefix is not None:
         back_dir = Turing_Machine.other_dir(self.dir)
         self.min_untouched_prefix[back_dir] = min(
@@ -385,8 +370,8 @@ class Simulator:
       self.tape.apply_single_move(trans.symbol_out, trans.dir_out)
       self.state = trans.state_out
       self.dir = trans.dir_out
-      if self.is_base_simulator and (size_delta or self._max_effective_tape_size == 0):
-        self._update_tape_size_record(delta=size_delta)
+      if self.is_base_simulator and (size_delta or self._max_span == 0):
+        self._update_span(delta=size_delta)
       if self.min_untouched_prefix is not None:
         back_dir = Turing_Machine.other_dir(self.dir)
         self.min_untouched_prefix[back_dir] = min(
@@ -416,36 +401,48 @@ class Simulator:
 
   def get_max_span(self):
     """Get maximum base-symbol tape span reached during simulation."""
-    return Turing_Machine.block_size(self.machine.init_symbol) * self._max_effective_tape_size
+    bs = Turing_Machine.block_size(self.machine.init_symbol)
+    return self._max_span if bs == 1 else bs * self._max_span
 
   def print_self(self):
     self.print_steps()
-    print("Elapsed time:", time.time() - self.start_time)
+    print(f"Elapsed time: {time.time() - self.start_time:.3f}s")
     print(self.tape.print_with_state(self.state, use_big_interval=self.use_big_interval))
-    print("Num Nonzeros:", approx_and_full_str(self.get_nonzeros(), use_big_interval=self.use_big_interval))
-    print("Span:", approx_and_full_str(self.get_span(), use_big_interval=self.use_big_interval))
+    print("Max Span:", approx_and_full_str(self.get_max_span(), use_big_interval=self.use_big_interval))
 
   def print_steps(self):
     print()
-    print("         Steps:                     Times Applied:")
-    print(template("Total:", self.step_num, self.total_loops, use_big_interval=self.use_big_interval))
+    total = int(self.total_loops)
+    if total == 0:
+      print("Loops: 0")
+    else:
+      prover_loops = int(self.prover.num_loops) if self.prover else 0
+      base_loops = max(
+        0, total - self.num_macro_moves - self.num_chain_moves - self.num_rule_moves - prover_loops
+      )
+      parts = [
+        f"{100 * base_loops / total:.0f}% Base",
+        f"{100 * self.num_macro_moves / total:.0f}% Macro",
+        f"{100 * self.num_chain_moves / total:.0f}% Chain",
+      ]
+      if self.prover:
+        parts.append(f"{100 * prover_loops / total:.0f}% Prover")
+        parts.append(f"{100 * self.num_rule_moves / total:.0f}% Rule")
+      print(f"Loops: {total:_} ({', '.join(parts)})")
     if self.prover:
-      print(template("Outer:", None, self.num_loops, use_big_interval=self.use_big_interval))
-      print(template("Prover:", None, self.prover.num_loops, use_big_interval=self.use_big_interval))
-    print(template("Macro:", self.steps_from_macro, self.num_macro_moves, use_big_interval=self.use_big_interval))
-    print(template("Chain:", self.steps_from_chain, self.num_chain_moves, use_big_interval=self.use_big_interval))
-    if self.prover:
-      print(template("Rule:", self.steps_from_rule, self.num_rule_moves, use_big_interval=self.use_big_interval))
       print("Rules proven:", self.prover.num_rules)
-      for level in sorted(self.prover.num_rules_by_level):
-        print(f"  Level {level} rules:", self.prover.num_rules_by_level[level])
-      print("Iterated rules proven:", self.prover.num_linear_rules)
+      rules_by_level = {
+        level: self.prover.num_rules_by_level[level]
+        for level in sorted(self.prover.num_rules_by_level, reverse=True)
+      }
+      print("Rules by level:", rules_by_level)
+      if self.prover.num_meta_diff_rules:
+        print("  Meta diff rules (depth > 1):", self.prover.num_meta_diff_rules)
       print("Collatz rules:", self.prover.num_collatz_rules)
       if self.prover.num_duplicate_rules:
         print("Duplicate rules:", self.prover.num_duplicate_rules)
       print("Failed proofs:", self.prover.num_failed_proofs)
       print(f"Prover num past configs: {len(self.prover.past_configs):_}")
-    print("Tape copies:", Tape.Chain_Tape.num_copies)
 
   def verbose_print(self):
     if self.verbose:
@@ -472,12 +469,3 @@ class Simulator:
           print("(%s, %s)" % (self.step_num - self.old_step_num, self.step_num))
         else:
           print()
-
-
-def template(title, steps, loops, use_big_interval=True):
-  """Pretty print row of the steps table."""
-  if steps is not None:
-    steps_str = big_interval_str(steps) if use_big_interval else approx_str(steps)
-  else:
-    steps_str = "N/A"
-  return "%-8s %-20s %20d" % (title, steps_str, loops)

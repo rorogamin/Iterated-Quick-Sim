@@ -1,6 +1,6 @@
 [project]
 name = "busy-beaver"
-version = "1.0.22"
+version = "1.0.22.1"
 description = "Tools for enumerating, deciding and simulating Turing Machines for Busy Beaver search"
 readme = "README.md"
 requires-python = ">=3.11"

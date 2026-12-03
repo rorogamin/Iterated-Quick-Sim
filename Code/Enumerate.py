@@ -418,4 +418,8 @@ def main(args, pipeline=None):
 
 
 if __name__ == "__main__":
-  main(sys.argv[1:])
+  # This file is the base-enumerator module used by Iterated_Enumerate.py.
+  # Running it directly is almost always a mistake: the Iterated version is the
+  # supported entry point.
+  print("Wrong script -- run Iterated_Enumerate.py for the Iterated version.", file=sys.stderr)
+  raise SystemExit(2)

@@ -374,5 +374,89 @@ class TestBenchmarkPresetGroups(unittest.TestCase):
     self.assertIn("Choices", str(ctx.exception))
 
 
+class TestCondensedStatusOutput(unittest.TestCase):
+  def test_condensed_cli_output(self):
+    import re
+
+    p = subprocess.run(
+      [
+        sys.executable, "-O", "Iterated_Quick_Sim.py",
+        "1RB1LC1RA_1LA2LC1RB_1LB1LD2LC_2RE2LD1RA_1RZ2RE1RB",
+        "-n", "1", "--no-motif-rle", "--strict-proven",
+      ],
+      cwd=CODE_DIR, capture_output=True, text=True, timeout=120,
+    )
+    self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+    out = p.stdout
+
+    self.assertRegex(out, r"Loops: [\d_]+ \(\d+% Base, \d+% Macro, \d+% Chain, \d+% Prover, \d+% Rule\)")
+    self.assertIn("FGH iters: ", out)
+    m = re.search(r"Rules by level: \{([^}]*)\}", out)
+    self.assertIsNotNone(m, out)
+    labels = [part.split(":", 1)[0].strip() for part in m.group(1).split(",")]
+    self.assertIn("ω", labels)
+    nums = [int(label) for label in labels if label.isdigit()]
+    self.assertEqual(nums, sorted(nums, reverse=True))
+    self.assertRegex(out, r"Elapsed time: \d+\.\d{3}s")
+    max_span = re.search(r"^Max Span: (.+)$", out, re.M)
+    self.assertIsNotNone(max_span, out)
+    self.assertNotEqual(max_span.group(1).strip(), "0", out)
+    for obsolete in ("Times Applied:", "Tape copies:", "Iterated rules proven:", "Num Nonzeros:", "\nSpan:"):
+      self.assertNotIn(obsolete, out)
+
+  def test_short_approx_str_big_interval(self):
+    from Big_Interval import BigInterval, Knuth10
+    from NatExpr import short_approx_or_full_str, short_approx_str
+
+    lower = Knuth10(1000, 0, 0, 0)
+    upper = Knuth10(1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+    self.assertEqual(short_approx_str(BigInterval(lower, upper)), "10↑¹⁰ ...")
+    self.assertEqual(short_approx_or_full_str(5), "5")
+
+  def test_span_fallback_preserves_lower_bound(self):
+    import unittest.mock as mock
+    import Exp_Int
+    import Iterated_Quick_Sim
+    from Macro import Simulator
+
+    sim = Iterated_Quick_Sim.Iterated_Simulator.__new__(Iterated_Quick_Sim.Iterated_Simulator)
+    sim._cur_span = 7
+    sim._max_span = 0
+    sim._backsymbol_extra = lambda: 0
+    with mock.patch.object(Simulator.Simulator, "_update_span", side_effect=ValueError("boom")):
+      sim._update_span(recompute=True)
+    self.assertEqual(sim._max_span, 7)
+
+    class Tape:
+      def get_macro_size(self):
+        return 9
+
+    sim._cur_span = 11
+    sim._max_span = 0
+    with mock.patch.object(Simulator.Simulator, "_update_span", side_effect=Exp_Int.ExpIntException("boom")):
+      sim._update_span(recompute=True)
+    self.assertEqual(sim._max_span, 11)
+
+    sim._cur_span = 0
+    sim._max_span = 0
+    sim.tape = Tape()
+    with mock.patch.object(Simulator.Simulator, "_update_span", side_effect=ValueError("boom")):
+      sim._update_span(recompute=True)
+    self.assertEqual(sim._max_span, 9)
+
+  def test_legacy_scripts_redirect(self):
+    import Quick_Sim
+    import Enumerate
+
+    self.assertTrue(callable(Quick_Sim.run))
+    self.assertTrue(callable(Enumerate.main))
+    for script, target in (("Quick_Sim.py", "Iterated_Quick_Sim.py"), ("Enumerate.py", "Iterated_Enumerate.py")):
+      p = subprocess.run(
+        [sys.executable, script], cwd=CODE_DIR, capture_output=True, text=True, timeout=60,
+      )
+      self.assertEqual(p.returncode, 2, f"{script}: {p.stdout}{p.stderr}")
+      self.assertIn(f"Wrong script -- run {target} for the Iterated version.", p.stderr)
+
+
 if __name__ == "__main__":
   unittest.main()

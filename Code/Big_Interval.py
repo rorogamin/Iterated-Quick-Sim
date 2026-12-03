@@ -25,6 +25,25 @@ def _arrows_str(num_arrows: int) -> str:
 _GK_10_CACHE: dict[tuple[int, int, bool], Knuth10] = {}
 
 
+MAX_RENDER_BITS = 4096
+
+
+def _level_len(value: int) -> int:
+  value = int(value)
+  if abs(value).bit_length() > MAX_RENDER_BITS:
+    return int(abs(value).bit_length() * 0.3010299956639812) + 1
+  return len(str(value))
+
+
+def _level_str(value: int) -> str:
+  value = int(value)
+  if abs(value).bit_length() > MAX_RENDER_BITS:
+    bits = abs(value).bit_length()
+    sign = "-" if value < 0 else ""
+    return f"{sign}~ 10^{bits * 0.3010299956639812:,.0f}"
+  return str(value)
+
+
 class Knuth10:
   BASE = 10
   # a0 in [C, 10^C)
@@ -215,7 +234,7 @@ class Knuth10:
     return f"Knuth10{self.args}"
 
   def __str__(self):
-    s = str(self.args[0])
+    s = _level_str(self.args[0])
     for i in range(1, len(self.args)):
       ak = self.args[i]
       if ak == 0:
@@ -261,15 +280,15 @@ class Knuth10:
     if s == "":
       a0 = self.args[0]
       if a0 < 10**6:
-        s = str(a0)
+        s = _level_str(a0)
       else:
-        s = f"10^{len(str(a0)) - 1 if is_lower else len(str(a0))}"
+        s = f"10^{_level_len(a0) - 1 if is_lower else _level_len(a0)}"
     elif s.endswith(" ") or s.endswith("↑"):
       a0 = self.args[0]
       if a0 < 10**6:
-        s += str(a0)
+        s += _level_str(a0)
       else:
-        s += f"10^{len(str(a0)) - 1 if is_lower else len(str(a0))}"
+        s += f"10^{_level_len(a0) - 1 if is_lower else _level_len(a0)}"
 
     return s.strip()
 
@@ -410,7 +429,7 @@ class BigInterval:
         # Case 2: AB <= 10^{exp_A + exp_B}
         def get_exp(K):
           if len(K.args) == 1:
-            return len(str(K.args[0]))
+            return _level_len(K.args[0])
           return K.args[0]
 
         power = get_exp(A) + get_exp(B)
@@ -516,7 +535,7 @@ class BigInterval:
       new_lower = Knuth10.lower_bound_from_int(v_self_l // v_other_u)
     else:
       if v_other_u is not None and v_other_u >= 1:
-        num_divs = 1 if v_other_u <= 10 else len(str(int(math.ceil(v_other_u))))
+        num_divs = 1 if v_other_u <= 10 else _level_len(int(math.ceil(v_other_u)))
         cur = self.lower
         for _ in range(num_divs):
           cur = cur.div10()

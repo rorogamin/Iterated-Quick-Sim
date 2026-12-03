@@ -5,7 +5,7 @@ import abc
 import fractions
 import math
 
-from Big_Interval import BigInterval
+from Big_Interval import BigInterval, _arrows_str
 
 
 def is_scalar(value) -> bool:
@@ -110,6 +110,20 @@ def _str_or_len(value, compute_len: bool):
     if d is not None and "formula_str" in d:
       s = d["formula_str"]
       return len(s) if compute_len else s
+    if isinstance(v, int) and abs(v).bit_length() > MAX_RENDER_BITS:
+      # Raw int tokens (F_Omega.k/x, SymLinearCombo.const) never pass through
+      # ConstInt, so the leaf gate must cover plain ints too.
+      if compute_len:
+        return int(abs(v).bit_length() * 0.3010299956639812) + 1
+      return _huge_int_str(v)
+    if type(v).__name__ == "ConstInt":
+      raw = getattr(v, "val", 0)
+      if isinstance(raw, int) and abs(raw).bit_length() > MAX_RENDER_BITS:
+        # str() on this would allocate the whole decimal expansion; a level
+        # probe reached 1.05 GB through this leaf (expr_str_len / expr_str).
+        if compute_len:
+          return int(abs(raw).bit_length() * 0.3010299956639812) + 1
+        return _huge_int_str(raw)
     if not hasattr(v, "_str_tokens"):
       s = str(v)
       return len(s) if compute_len else s
@@ -184,6 +198,8 @@ def big_interval_str(value) -> str:
   if expr.is_inf or not expr.is_const:
     return expr.approx_str()
   val_int = expr.try_eval()
+  if val_int is not None and abs(val_int).bit_length() > MAX_RENDER_BITS:
+    return _huge_int_str(val_int)
   if val_int is not None and abs(val_int) < 10**10:
     return f"{val_int:_}"
   try:
@@ -196,9 +212,21 @@ def big_interval_str(value) -> str:
   return bi.approx_str()
 
 
+MAX_RENDER_BITS = 4096
+
+
+def _huge_int_str(value: int) -> str:
+  """Approximate an int too large to print without its decimal expansion."""
+  bits = abs(value).bit_length()
+  sign = "-" if value < 0 else ""
+  return f"{sign}~ 10^{bits * 0.3010299956639812:,.0f}"
+
+
 def approx_str(value, ordinal_floor: int = 0) -> str:
   if isinstance(value, Fraction):
-    return str(value.numerator) if value.denominator == 1 else f'{float(value):.4g}'
+    if value.denominator == 1:
+      return _huge_int_str(value.numerator) if abs(value.numerator).bit_length() > MAX_RENDER_BITS else str(value.numerator)
+    return f'{float(value):.4g}'
   if value is None:
     return "N/A"
   if isinstance(value, BigInterval):
@@ -236,6 +264,94 @@ def approx_or_full_str(value, max_chars: int = 100, use_big_interval: bool = Tru
     return str(value)
   if max_chars and expr_str_len(value) > max_chars:
     return big_interval_str(value) if use_big_interval else approx_str(value)
+  return expr_str(value)
+
+
+def _short_knuth10_str(k) -> str:
+  if len(k.args) == 1:
+    a0 = k.args[0]
+    if a0 < 10**6:
+      return f"{a0:_}"
+    return f"~10^{len(str(a0)) - 1}"
+  top_level = len(k.args) - 1
+  ak = k.args[top_level]
+  arrows = _arrows_str(top_level)
+  if top_level == 1:
+    return f"~10↑↑{ak}"
+  if ak == 1:
+    return f"10{arrows} ..."
+  return f"(10{arrows})^{ak} ..."
+
+
+def short_approx_str(value) -> str:
+  """Return a very short approximation of `value` for compact tape display."""
+  if value is None:
+    return "N/A"
+  if isinstance(value, BigInterval):
+    return _short_knuth10_str(value.upper)
+  if type(value).__name__ == "Variable":
+    return str(value)
+  expr = NatExpr.wrap(value)
+  if expr.is_inf or not expr.is_const:
+    return expr_str(expr)
+
+  val_int = expr.try_eval()
+  if val_int is not None and abs(val_int) < 10**10:
+    return f"{val_int:_}"
+
+  val = expr.uparrow_size_approx
+  if isinstance(val[0], str):
+    # Transfinite F_Omega tags have no Knuth-10 expansion; keep the compact f_ω form.
+    return approx_str(expr)
+  if val[0] >= 3:
+    arrows = _arrows_str(val[0])
+    arg = val[1]
+    arg_int = arg.try_eval() if hasattr(arg, "try_eval") else (arg if isinstance(arg, int) else None)
+    if arg_int is not None and abs(arg_int) < 10**10:
+      return f"~10{arrows} {arg_int:_}"
+    return f"10{arrows} ..."
+
+  assert val[0] == 2, val
+  height, top = val[1], val[2]
+  if isinstance(height, ConstInt):
+    height = height.val
+  if isinstance(top, ConstInt):
+    top = top.val
+
+  if not isinstance(height, (int, float)):
+    h_int = height.try_eval() if hasattr(height, "try_eval") else None
+    if h_int is None:
+      return "10↑↑ ..."
+    height = h_int
+
+  if height == 0 and top < 10**10:
+    return f"{val_int:_}" if val_int is not None else expr_str(expr)
+  while top >= 10**10:
+    top = math.log10(top)
+    height += 1
+  if height <= 1:
+    if height == 0:
+      exp = math.log10(top) if top > 0 else 0.0
+    else:
+      exp = top
+    return f"~10^{exp:_.1f}"
+
+  if height >= 10**10:
+    return f"~10↑↑10^{math.log10(height):.1f}"
+  while top >= 1:
+    top = math.log10(top)
+    height += 1
+  height = height - 1 + top
+  return f"~10↑↑{height:_.1f}"
+
+
+def short_approx_or_full_str(value, max_chars: int = 100) -> str:
+  if value is None:
+    return "N/A"
+  if type(value).__name__ == "Variable":
+    return str(value)
+  if max_chars and expr_str_len(value) > max_chars:
+    return short_approx_str(value)
   return expr_str(value)
 
 
@@ -433,6 +549,14 @@ class NatExpr(abc.ABC):
   def approx_str(self, ordinal_floor: int = 0) -> str:
     if not self.is_const:
       return str(self)
+    if isinstance(getattr(self, "val", None), int) and abs(self.val).bit_length() > MAX_RENDER_BITS:
+      return _huge_int_str(self.val)
+    # Do not render an astronomically large count in decimal: a deep run can
+    # reach a level with millions of digits, and str()/log10() on it allocates
+    # the whole decimal expansion (the 50k candidate probe reached 1.05 GB).
+    raw = getattr(self, "val", None)
+    if isinstance(raw, int) and abs(raw).bit_length() > MAX_RENDER_BITS:
+      return _huge_int_str(raw)
 
     val = self.uparrow_size_approx
     if isinstance(val[0], str):
@@ -585,6 +709,8 @@ class ConstInt(NatExpr):
     return self
 
   def approx_str(self, ordinal_floor: int = 0) -> str:
+    if abs(self.val).bit_length() > MAX_RENDER_BITS:
+      return _huge_int_str(self.val)
     if self.val < 10**10:
       return f"{self.val:_}"
     return super().approx_str(ordinal_floor=ordinal_floor)

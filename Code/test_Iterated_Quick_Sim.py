@@ -657,8 +657,10 @@ class TestSyntheticFOmegaPlus1Benchmark(unittest.TestCase):
       summary = verify_cert.verify_certificate(data, expected_tnf=tm, strict_replay=True)
       self.assertTrue(summary["verified"])
       self.assertEqual(summary["unverified_finite_rules"], [])
-      # Tamper exponent -2 -> -4 must be rejected
-      data["outcome"]["nonzeros"]["repr"] = data["outcome"]["nonzeros"]["repr"].replace("(-2 +", "(-4 +", 1)
+      # Tamper the reported nonzero formula; the strict replay must reject it.
+      repr_str = data["outcome"]["nonzeros"]["repr"]
+      self.assertIn(" * 2^", repr_str)
+      data["outcome"]["nonzeros"]["repr"] = repr_str.replace(" * 2^", " * 3^", 1)
       with self.assertRaises(verify_cert.CertVerificationError):
         verify_cert.verify_certificate(data, expected_tnf=tm, strict_replay=True)
 

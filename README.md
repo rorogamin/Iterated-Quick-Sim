@@ -1,4 +1,4 @@
-# Iterated-Quick-Sim (`v1.0.22`)
+# Iterated-Quick-Sim (`v1.0.22.1`)
 
 An ordinal-accelerated Turing Machine simulator, formal inductive `Level-ω` / `Level-(ω+1)` halting prover, crash-proof parallel batch scanner, and standalone certificate verifier built on top of Shawn and Terry Ligocki's Busy Beaver codebase.
 
@@ -34,6 +34,25 @@ python3 -O Iterated_Quick_Sim.py ../Machines/2x2-6-4
 # Get a single-line machine-readable JSON summary (includes exact steps!)
 python3 -O Iterated_Quick_Sim.py ../Machines/2x2-6-4 --json
 ```
+
+### Status output (`v1.0.22.1`)
+
+Each periodic print is one compact block, and the final halt adds only `Nonzeros` and `Max Span`:
+
+```
+Loops: 81_768 (0% Base, 42% Macro, 11% Chain, 41% Prover, 6% Rule)
+Rules proven: 9
+FGH iters: ~ f_ω(8)
+Rules by level: {ω+1: 1, ω: 1, 8: 1, 7: 1, 6: 1, 5: 1, 4: 1, 3: 1, 2: 1, 1: 1}
+Collatz rules: 0
+Failed proofs: 0
+Prover num past configs: 3_403
+Elapsed time: 5.049s
+00^inf 11^1 (11) AC> 01^1 10^1 00^(f_ω(8)) 01^1 10^1 11^2 10^1 01^1 10^3 00^inf
+Max Span: ~ f_ω(8) (_830999 chars_)
+```
+
+`FGH iters` is how many times `f_ω` was nested for the computation; `Rules by level` is reverse ordinal order (`ω+1`, `ω`, then finite levels down to 1). Large tape repeats are shortened (`10↑¹⁰ ...`) and only `Max Span` is printed per update, not the current score.
 
 ### Step 2: Choose Your Mode — Formal Proof vs. Candidate Hunting
 IQS has two distinct workflows depending on what you are doing:
@@ -141,7 +160,7 @@ print(sim.op_state, summary["proof_classification"])
 | `--no-inductive` | off | Disable the heuristic structural-induction lemma prover. |
 | `--export-cert=<path>` | none | Export a JSON proof certificate on decided outcomes. Pass `--export-partial-cert` to export undecided runs. |
 | `--latex` | off | Print a compact LaTeX formula for an `ExpInt` score; other score types print a one-line note instead. |
-| `--version` | off | Print IQS version (`1.0.22`) and exit. |
+| `--version` | off | Print IQS version (`1.0.22.1`) and exit. |
 | `-q` / `--quiet`, `-v` / `--verbose` | off | Quiet or verbose simulator/prover output. |
 
 ### Tips for Hard Machines
@@ -181,7 +200,7 @@ print(sim.op_state, summary["proof_classification"])
 
 ---
 
-## 6. Running the Test Suite & Changelog (`v1.0.22`)
+## 6. Running the Test Suite & Changelog (`v1.0.22.1`)
 
 Run the full test suite (35 files, 362 tests) from `Code/`:
 
@@ -202,6 +221,14 @@ python3 -O -m unittest discover -s . -p "test_*.py"
 10. **Deep power towers crashed the JSON printer (`Iterated_Quick_Sim.py`)**: a multi-million-loop nested-`10^^` machine (`1RB2LB---0RC_2LA2LB3RB0LC_2LA2RA1LB1RB`) raised `RecursionError: maximum recursion depth exceeded` in `NatExpr.approx_str` while formatting `nonzeros` — the simulation had completed, only the print path failed. `main()` now raises the recursion limit to 100,000 before running, and the same 5M-loop run returns an `OVER_TIME` JSON summary instead of crashing. Found by the BB(3,4) candidate inspection.
 
 This release also includes the external bug-pass changes: strict integer validation for certificate fields (`bool` no longer counts as `int`), duplicate/conflicting `mod_invariant` rejection, TNF short-row and `S`-direction parity with `IO.parse_tm`, `macro_config.init_state`/`prover_level` replay fidelity, deterministic `Hidden_State` equality/hash/repr, exact `ExpInt` + `Fraction` arithmetic, zero-division guards, `divmod` remainder checks in the counter rules, DAG-memoised ordinal ranks/sort keys, and the removal of both `Admitted.` placeholders in `VerifyIterated.v` (replaced by real proofs).
+
+### Fixed in `v1.0.22.1`
+1. **Condensed status output (ported from Shawn Ligocki's `ac87672`)**: each update is now one `Loops:` row with Base/Macro/Chain/Prover/Rule shares, one reverse-ordered `Rules by level` dict (`ω+1`, `ω`, then finite levels down to 1), `FGH iters`, and only `Max Span` (no `Num Nonzeros` or current `Span`). The obsolete `Outer`/`Prover` step rows, `Iterated rules proven`, `Level-ω`/`Level-(ω+1)`, `Structural lemmas`, `Tape copies` and `Iterations` rows are gone; `Elapsed time` is now `%.3fs`. Tape repeats use `short_approx_or_full_str` (`10↑¹⁰ ...`), and the shared `Simulator.py` uses the same format. The final halt still prints `Nonzeros` and now `Max Span`.
+2. **Compact machine header**: `Iterated_Quick_Sim.py` prints a Markdown transition table (≤10×10) plus the TNF string instead of the old ASCII box table; `Visual_Simulator.py` uses the same Markdown table.
+3. **`Exp_Int` denominator normalization (ported from `6bb6a90`)**: `ExpTerm.normalize()` absorbs factors of `base` into the exponent, so `ExpInt.normalize()` now also cancels those factors from `denom` when they divide `const` and every term (`_exp_ge_2` keeps `exponent - 1 >= 1`), e.g. `(6 + 2^11)/2 -> 3 + 2^10`. `depth` and `bases` are now computed from the normalized terms. Regression test in `test_Exp_Int.py`.
+4. **Version**: `IQS_VERSION`, `pyproject.toml` and the README are now `1.0.22.1`; the verifier accepts the four-component `1.0.22.1` `prover_version` as well as three-component and older `1.0.21.x` certificates.
+5. **Legacy entry points are import-only modules**: `Quick_Sim.py` and `Enumerate.py` keep their names and public functions (`Iterated_Enumerate.py` and the test suite import `Enumerate`; `Quick_Sim.py` remains importable for compatibility), but running either directly now exits `2` with `Wrong script -- run Iterated_Quick_Sim.py for the Iterated version.` / `Wrong script -- run Iterated_Enumerate.py for the Iterated version.` Their behaviour under `import` is unchanged.
+6. **Max-span tracking (ported from `8e45782`)**: `Macro/Simulator.py` now keeps a single `_cur_span`/`_max_span` pair and uses `cmp_expr` so an incomparable new span wins. The read-time fallback and duplicated `_cur_tape_size`/`_max_effective_tape_size` tracking are gone; `Iterated_Quick_Sim` only supplies a conservative lower-bound fallback if the arithmetic itself fails. `test_condensed_cli_output` now asserts the BB(5,3) `Max Span` is non-zero.
 
 ### Local fix (`v1.0.22`, post-release)
 1. **A transfinite block count crashed on a Level-(ω+1) × Level-ω product (`Macro/Rule_Func.py`)**: `Mult_Func.apply_rep` built its closed form `((a*m + c) * m^n - c) / m`. When the block count `a` is `f_ω(...)` and `m^n = 2^{f_{ω+1}(...)}`, the expression system has no product type, so it raised `IteratedExprGaveUp` ("Cannot multiply SymLinearCombo by ...") and the run exited `EXPRESSION_TOO_COMPLEX`. The affine map `x -> coef*x + const` applied `num_reps` times is the same function exactly, so `apply_rep` now falls back to `Iterated_Expression(self.expr, self.var, a, num_reps)` when the closed form cannot be built. Found on the BB(3,5) machine `4RB3RA1LC2RB1RZ_3LC3LA4LA2RB3LB_3RA1LA3LC2RC4LB`, which now halts at 2,617 loops with `~ f^(f_ω(5))_ω(f^2_ω(5))` instead of failing at 2,609. Regression tests: `TestTransfiniteMultFunc` in `test_IQS_1_0_22.py`.

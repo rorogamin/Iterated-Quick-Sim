@@ -11,7 +11,7 @@ sys.path.append("..")
 from Big_Interval import BigInterval
 from Exp_Int import ExpIntGaveUp
 from Iterated_Expression import IteratedExprGaveUp
-from NatExpr import NatExpr, InfNat, approx_or_full_str, to_BigInterval
+from NatExpr import NatExpr, InfNat, short_approx_or_full_str, to_BigInterval
 from Macro.Turing_Machine import block_size
 
 
@@ -242,10 +242,9 @@ class Repeated_Symbol:
     if hasattr(self.symbol, "is_embedded"):
       return str(self.symbol)
 
-    num_str = approx_or_full_str(
+    num_str = short_approx_or_full_str(
       self.num,
       max_chars=0 if full_reps else 100,
-      use_big_interval=use_big_interval,
     )
     if num_str.startswith("~"):
       num_str = f"({num_str})"

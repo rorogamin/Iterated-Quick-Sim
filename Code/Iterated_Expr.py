@@ -887,7 +887,10 @@ class SymLinearCombo(SymbolicFGHExpr):
         else:
           c_abs = c
       if c_abs != 1:
-        toks.append(f"{c_abs}*")
+        if isinstance(c_abs, int) and abs(c_abs).bit_length() > 4096:
+          toks.append(f"~10^{abs(c_abs).bit_length() * 0.3010299956639812:,.0f}*")
+        else:
+          toks.append(f"{c_abs}*")
       toks.append(e)
     if self.const != 0:
       c_int = _as_int_or_none(self.const)
@@ -1192,14 +1195,21 @@ def symbolic_mod(expr: Any, modulus: int) -> int | None:
 # Serialization helpers for Proof Certificates (Phase 3.1)
 # ---------------------------------------------------------------------------
 
+def _cert_int(value: int) -> int:
+  """Refuse to serialize an int whose decimal form would be enormous."""
+  if isinstance(value, int) and abs(value).bit_length() > 4096:
+    raise ValueError(f"refusing to serialize a {abs(value).bit_length()}-bit integer in a certificate")
+  return value
+
+
 def expr_to_dict(expr: Any) -> dict[str, Any]:
   expr = _unwrap(expr)
   if isinstance(expr, InfNat):
     return {"type": "Inf"}
   if isinstance(expr, int):
-    return {"type": "Const", "val": expr}
+    return {"type": "Const", "val": _cert_int(expr)}
   if isinstance(expr, Fraction):
-    return {"type": "Fraction", "num": expr.numerator, "den": expr.denominator}
+    return {"type": "Fraction", "num": _cert_int(expr.numerator), "den": _cert_int(expr.denominator)}
   if isinstance(expr, Variable):
     return {"type": "Var", "name": str(expr), "id": expr.id}
   if isinstance(expr, SymbolicFGHExpr):
@@ -1213,8 +1223,8 @@ def expr_to_dict(expr: Any) -> dict[str, Any]:
       return {
         "type": "Linear",
         "var": str(var),
-        "coef": coef if isinstance(coef, int) else str(coef),
-        "const": const if isinstance(const, int) else expr_to_dict(const),
+        "coef": _cert_int(coef) if isinstance(coef, int) else str(coef),
+        "const": _cert_int(const) if isinstance(const, int) else expr_to_dict(const),
       }
     return {"type": "ExprStr", "repr": str(expr)}
   return {"type": type(expr).__name__, "repr": str(expr)}
