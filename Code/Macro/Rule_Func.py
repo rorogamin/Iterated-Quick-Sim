@@ -4,8 +4,8 @@ Func types used by Rules in Proof_System.
 
 from Algebraic_Expression import Expression, VariableToExpression, variables
 from Exp_Int import ExpInt, ExpIntGaveUp, exp_int
-from Iterated_Expression import Iterated_Expression, IteratedExprGaveUp
-from NatExpr import NatExpr
+from Iterated_Expression import Iterated_Expression, IteratedExprGaveUp, Iterated_Math
+from NatExpr import NatExpr, get_var_levels
 
 
 def ceil_div(a, b):
@@ -14,6 +14,8 @@ def ceil_div(a, b):
 
 class Func:
   """Abstract base class for various classes of functions."""
+
+  level: int
 
   def apply_rep(self, start, num_reps):
     raise NotImplementedError
@@ -27,6 +29,7 @@ class Iterated_Func(Func):
     self.min = min_val
     self.step_expr = step_expr
     self.is_decreasing = False
+    self.level = get_var_levels(step_expr)[var] + 1
 
     expr_vars = variables(step_expr)
     assert expr_vars.issubset({var}), f"step_expr {step_expr} contains other variables: {expr_vars}"
@@ -42,6 +45,8 @@ class Iterated_Func(Func):
 
 class Subtract_Func(Func):
   """Represents a function like: `x -> x - c`"""
+
+  level: int = 1
 
   def __init__(self, var, min, const):
     assert const > 0, const
@@ -70,6 +75,8 @@ class Subtract_Func(Func):
 class Add_Func(Func):
   """Represents a function like: `x -> x + c`"""
 
+  level: int = 1
+
   def __init__(self, var, min, const):
     assert const >= 0, const
     self.var = var
@@ -90,6 +97,8 @@ class Add_Func(Func):
 
 class Mult_Func(Func):
   """Represents a function like: `x -> m x + b`"""
+
+  level: int = 2
 
   def __init__(self, var, min, coef, const):
     assert coef > 0, coef

@@ -6,7 +6,17 @@ from Algebraic_Expression import Expression, Variable, VariableToExpression, div
 from Big_Interval import BigInterval, Knuth10
 from Exp_Int import ExpInt, ExpTerm, is_simple, sign, struct_eq, try_eval, uparrow_size_approx
 from Math import carmichael
-from NatExpr import uparrow_sort_key, ConstInt, NatExpr, cmp_expr, expr_str, is_const, to_BigInterval
+from NatExpr import (
+  _EMPTY_VAR_LEVELS,
+  ConstInt,
+  NatExpr,
+  cmp_expr,
+  expr_str,
+  get_var_levels,
+  is_const,
+  to_BigInterval,
+  uparrow_sort_key,
+)
 
 
 class IteratedExprGaveUp(Exception):
@@ -15,7 +25,7 @@ class IteratedExprGaveUp(Exception):
   pass
 
 
-# Experimental gate for Iterated_Expression.__mod__ (controlled by --exp-mod-iterated).
+# Experimental gate for Iterated_Expression.__mod__ (controlled by -F mod-iterated).
 ALLOW_MOD_ITERATED = False
 
 
@@ -489,10 +499,26 @@ class Iterated_Expression(NatExpr):
     # Ensure step_expr only depends on var
     expr_vars = variables(self.step_expr)
     assert expr_vars.issubset({self.var}), f"step_expr {self.step_expr} contains other variables: {expr_vars}"
+    self.var_levels = self._compute_var_levels()
+
+  def _compute_var_levels(self) -> dict:
+    if self.is_const:
+      return _EMPTY_VAR_LEVELS
+    step_lvl = get_var_levels(self.step_expr).get(self.var, 0)
+    reps_lvls = get_var_levels(self.num_reps)
+    start_lvls = get_var_levels(self.start_val)
+    lvls: dict = {}
+    for v in reps_lvls.keys() | start_lvls.keys():
+      if v in reps_lvls:
+        lvls[v] = max(step_lvl + 1, reps_lvls[v], start_lvls.get(v, 0))
+      else:
+        lvls[v] = max(start_lvls[v], step_lvl)
+    return lvls
 
   def __setstate__(self, state):
     self.__dict__.update(state)
     self.is_const = is_const(self.start_val) and is_const(self.num_reps)
+    self.var_levels = self._compute_var_levels()
 
   def _str_tokens(self):
     return (f"((λ{self.var} → ", self.step_expr, ")^(", self.num_reps, ") (", self.start_val, "))")
@@ -551,7 +577,7 @@ class Iterated_Expression(NatExpr):
       return 0
     if not ALLOW_MOD_ITERATED:
       raise IteratedExprGaveUp(
-        f"Iterated_Expression mod is disabled (pass --exp-mod-iterated to enable): {self} % {other}"
+        f"Iterated_Expression mod is disabled (pass -F mod-iterated to enable): {self} % {other}"
       )
     if not self.is_const:
       raise IteratedExprGaveUp(f"Cannot mod non-const Iterated_Expression: {self}")
@@ -645,9 +671,9 @@ class Iterated_Expression(NatExpr):
       return (self, 0)
     if other <= 0:
       raise ZeroDivisionError(f"Cannot divmod Iterated_Expression by {other}")
-    rem = self % other
-    q = Iterated_Math([Iterated_Term(self, Fraction(1, other))], Fraction(-rem, other) if rem else 0)
-    return (q, rem)
+    # General divmod would need a fractional Iterated_Math quotient whose
+    # normalization is not yet sound; keep the historical IQS contract.
+    raise IteratedExprGaveUp(f"Cannot divmod Iterated_Expression by {other} (only 1 is supported)")
 
   def __neg__(self):
     return Iterated_Math([Iterated_Term(self, -1)], 0)
@@ -1282,10 +1308,17 @@ def _tower_lower(expr, var, level_k: int, x_min_bi, env=None, _memo=None, _upper
               and in_x_min.lower >= BigInterval(int(math.ceil(-in_l[2] / (in_l[1] - 1))) + 1).lower
             )
           )
+          extra_loss = 0
+          if not ge_x and k_in >= 2 and in_l[0] == m_in and in_l[1] >= 1 and not isinstance(in_l[2], BigInterval):
+            d_loss = int(math.ceil(-in_l[2]))
+            if 0 < d_loss <= 10**9 and in_x_min.lower >= Knuth10(d_loss + 3):
+              ge_x = True
+              extra_loss = 1
           if in_l[0] == m_in and ge_x:
             h_r, m_r, a_r = r_l
+            total_loss = unroll_loss + extra_loss
             _memo[key] = (
-              (1, m_in * m_r, m_in * a_r - m_in * unroll_loss) if h_r == 0 else (h_r + 1, m_r, a_r - unroll_loss - 1)
+              (1, m_in * m_r, m_in * a_r - m_in * total_loss) if h_r == 0 else (h_r + 1, m_r, a_r - total_loss - 1)
             )
           else:
             _memo[key] = r_l
@@ -1492,6 +1525,18 @@ class Iterated_Math(NatExpr):
     self.terms = normalize_terms(terms)
     self.const = actual_const
     self.is_const = all(is_const(t.it_expr) and is_const(t.coef) for t in self.terms) and is_const(self.const)
+    self.var_levels = self._compute_var_levels()
+
+  def _compute_var_levels(self) -> dict:
+    if self.is_const:
+      return _EMPTY_VAR_LEVELS
+    lvls = dict(get_var_levels(self.const))
+    for term in self.terms:
+      for src in (term.it_expr, term.coef):
+        for v, lvl in get_var_levels(src).items():
+          if lvl > lvls.get(v, 0):
+            lvls[v] = lvl
+    return lvls
 
   def __setstate__(self, state):
     self.__dict__.update(state)
@@ -1500,6 +1545,7 @@ class Iterated_Math(NatExpr):
       coef = self.__dict__.pop("coef", 1)
       self.terms = [Iterated_Term(it_expr, coef)] if it_expr is not None and coef != 0 else []
     self.is_const = all(is_const(t.it_expr) and is_const(t.coef) for t in self.terms) and is_const(self.const)
+    self.var_levels = self._compute_var_levels()
 
   @property
   def it_expr(self):

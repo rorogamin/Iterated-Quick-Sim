@@ -15,7 +15,7 @@ from functools import cached_property, cmp_to_key
 from Algebraic_Expression import Expression, div, min_val, substitute, variables
 from Big_Interval import BigInterval, Knuth10
 from Math import exp_mod, gcd, int_pow, lcm, prec_add, prec_mult
-from NatExpr import uparrow_sort_key, ConstInt, NatExpr, cmp_expr, expr_str, is_const, to_BigInterval
+from NatExpr import _EMPTY_VAR_LEVELS, uparrow_sort_key, ConstInt, NatExpr, cmp_expr, expr_str, get_var_levels, is_const, to_BigInterval
 
 # If x < 10^EXP_THRESHOLD, evaluate it as an int
 # if x > 10^EXP_THRESHOLD, only consider as formula
@@ -27,7 +27,7 @@ MAX_TERMS = 100_000
 # Guard exact base**d comparisons against uninterruptible C-level bignum hangs.
 MAX_EXACT_POW_BITS = 65_536
 # Experimental gates for adding/subtracting or multiplying two ExpInts
-# (controlled by --no-expint-add and --no-expint-mul).
+# (controlled by -F expint-add / -F no-expint-add and -F expint-mul / -F no-expint-mul).
 ALLOW_ADD = True
 ALLOW_MUL = True
 
@@ -91,19 +91,57 @@ def tex_formula(root: ExpInt | ExpTerm | int) -> str:
   return root_res[0] if root_res else str(root)
 
 
+_SIMPLE_TYPES = (int, Fraction, ConstInt)
+
+
 def is_simple(value) -> bool:
   """Is `value` a "simple" numeric type (integer or Fraction)."""
-  return isinstance(value, (int, Fraction, ConstInt))
+  return type(value) in _SIMPLE_TYPES
 
 
 def try_eval(x: int | NatExpr) -> int | None:
   """Return integer value (if it's small enough) or None (if too big)."""
+  t = type(x)
+  if t is int:
+    return x
+  if t is ConstInt:
+    return x.val
+  if t is ExpInt or t is ExpTerm:
+    return x._eval_val
   if hasattr(x, "try_eval"):
     return x.try_eval()
-  elif isinstance(x, int):
+  if isinstance(x, int):
     return x
-  else:
-    return None
+  return None
+
+
+def _struct_hash(x) -> int:
+  """Lightweight structural hash consistent with struct_eq (used for fast rejection & bucketing)."""
+  t = type(x)
+  if t is ExpInt or t is ExpTerm:
+    return x._shash
+  if t is int:
+    return hash(x)
+  if t is ConstInt:
+    return hash(x.val)
+  if t is Fraction:
+    return hash(x)
+  return hash(t.__name__)
+
+
+def _exp_shape_hash(e) -> int:
+  """Hash of exponent's non-constant shape (equal whenever _const_exp_diff(e1, e2) is not None)."""
+  t = type(e)
+  if t is ExpInt:
+    return e._shape_hash
+  if t is ExpTerm:
+    return e._shash
+  if t is int:
+    return 0
+  if t is ConstInt:
+    return 0
+  # Iterated_Math / other expressions: bucket conservatively by type name
+  return hash(t.__name__)
 
 
 def try_simplify(x):
@@ -119,28 +157,38 @@ def try_simplify(x):
 
 def struct_eq(a, b) -> bool:
   """Test for structural equality (not math equality)."""
+  if a is b:
+    return True
+  ta = type(a)
+  tb = type(b)
+  if ta is ExpInt and tb is ExpInt and a._shash != b._shash:
+    return False
+  if ta is ExpTerm and tb is ExpTerm and a._shash != b._shash:
+    return False
   stack = [(a, b)]
   while stack:
     x, y = stack.pop()
     if x is y:
       continue
-    if is_simple(x) and is_simple(y):
-      if x != y:
-        return False
-    elif isinstance(x, ExpTerm) and isinstance(y, ExpTerm):
-      if x.base != y.base or x.coef != y.coef:
+    tx = type(x)
+    ty = type(y)
+    if tx is ExpTerm and ty is ExpTerm:
+      if x._shash != y._shash or x.base != y.base or x.coef != y.coef:
         return False
       stack.append((x.exponent, y.exponent))
-    elif isinstance(x, ExpInt) and isinstance(y, ExpInt):
-      if x.const != y.const or x.denom != y.denom or len(x.terms) != len(y.terms):
+    elif tx is ExpInt and ty is ExpInt:
+      if x._shash != y._shash or x.const != y.const or x.denom != y.denom or len(x.terms) != len(y.terms):
         return False
-      for tx, ty in zip(x.terms, y.terms):
-        stack.append((tx, ty))
+      for t1, t2 in zip(x.terms, y.terms):
+        stack.append((t1, t2))
+    elif is_simple(x) and is_simple(y):
+      if x != y:
+        return False
     elif isinstance(x, Expression) and isinstance(y, Expression):
       if x != y:
         return False
-    elif type(x).__name__ == type(y).__name__:
-      tname = type(x).__name__
+    elif tx.__name__ == ty.__name__:
+      tname = tx.__name__
       if tname == "Iterated_Expression":
         if x.var != y.var or x.step_expr != y.step_expr:
           return False
@@ -153,8 +201,8 @@ def struct_eq(a, b) -> bool:
         if len(x.terms) != len(y.terms):
           return False
         stack.append((x.const, y.const))
-        for tx, ty in zip(x.terms, y.terms):
-          stack.append((tx, ty))
+        for t1, t2 in zip(x.terms, y.terms):
+          stack.append((t1, t2))
       else:
         return False
     else:
@@ -181,6 +229,13 @@ def uparrow_size_approx(x):
   Return y such that x ≈ 10^^y. Uses definition for fractional tetration
   as described in https://www.sligocki.com/2022/06/25/ext-up-notation.html
   """
+  t = type(x)
+  if t is ExpInt or t is ExpTerm:
+    return x.uparrow_size_approx
+  if t is int:
+    return (2, 0, abs(x))
+  if t is ConstInt:
+    return (2, 0, abs(x.val))
   if hasattr(x, "uparrow_size_approx"):
     return x.uparrow_size_approx
   else:
@@ -209,24 +264,10 @@ class ExpTerm:
   def __setstate__(self, state):
     self.__dict__.update(state)
     self.eval()
-
-  @property
-  def uparrow_size_approx(self) -> tuple:
-    if "_uparrow_size_approx" not in self.__dict__:
-      self.eval()
-    return self._uparrow_size_approx
+    self._shash = hash(("ET", self.base, self.coef, _struct_hash(self.exponent)))
 
   def try_eval(self) -> int | None:
-    if not self.is_const:
-      return None
-    val = uparrow_size_approx(self)
-    top = val[-1]
-    # Check isinstance(val[1], int) because val[1] can be a symbolic ExpInt height
-    # (from Iterated_Expression); calling val[1] == 0 on an ExpInt would recurse
-    # back into ExpInt.__eq__ -> try_eval().
-    if val[0] == 2 and isinstance(val[1], int) and val[1] == 0:
-      return self.sign * top
-    return None
+    return self._eval_val
 
   def _bi_children(self, env):
     return (self.base, self.exponent, self.coef)
@@ -250,6 +291,7 @@ class ExpTerm:
     self.sign = sign(self.coef)
     self.eval()
     self.depth = exp_int_depth(self.exponent) + 1
+    self._shash = hash(("ET", self.base, self.coef, _struct_hash(self.exponent)))
 
   def normalize(self):
     """Normalize representation"""
@@ -259,9 +301,20 @@ class ExpTerm:
     if k > 1:
       self.base = n
       self.exponent *= k
-    while self.coef % self.base == 0:
-      self.coef //= self.base
-      self.exponent += 1
+    base = self.base
+    coef = self.coef
+    if base == 2:
+      if (coef & 1) == 0:
+        shift = (coef & -coef).bit_length() - 1
+        self.coef = coef >> shift
+        self.exponent += shift
+    elif coef % base == 0:
+      shift = 0
+      while coef % base == 0:
+        coef //= base
+        shift += 1
+      self.coef = coef
+      self.exponent += shift
 
   def eval(self):
     self.is_const = is_const(self.exponent)
@@ -275,32 +328,39 @@ class ExpTerm:
         # For large enough exponent, the coefficient and even base don't have much effect.
         val = self.exponent.uparrow_size_approx
         if isinstance(val[0], str):
-          self._uparrow_size_approx = val
+          self.uparrow_size_approx = val
         else:
           top = val[-1]
           assert top >= 0, top
           if val[0] == 2:
             # self = b^(10^^height[^top]) ~= 10^^(height+1)[^top]
-            self._uparrow_size_approx = (2, val[1] + 1, val[2])
+            self.uparrow_size_approx = (2, val[1] + 1, val[2])
           else:
             # For pentation or higher, adding 1 to the base of the tower is negligible
-            self._uparrow_size_approx = val
+            self.uparrow_size_approx = val
+        self._eval_val = None
 
       else:
         assert isinstance(exp_as_int, int)
         if 0 <= exp_as_int < EXP_THRESHOLD and exp_as_int * math.log2(self.base) < EXP_THRESHOLD:
           # self = value = 10^^0[^value]
-          self._uparrow_size_approx = uparrow_size_approx(self.coef * self.base**exp_as_int)
+          v = self.coef * self.base**exp_as_int
+          self._eval_val = v
+          self.uparrow_size_approx = (2, 0, abs(v))
         elif exp_as_int < 0:
-          self._uparrow_size_approx = uparrow_size_approx(0)
+          self._eval_val = None
+          self.uparrow_size_approx = uparrow_size_approx(0)
 
         else:
           top = prec_mult(exp_as_int, math.log10(self.base))
           top = prec_add(top, math.log10(abs(self.coef)))
           # self = 10^top = 10^^1[^top]
-          self._uparrow_size_approx = (2, 1, abs(top))
+          self.uparrow_size_approx = (2, 1, abs(top))
+          self._eval_val = None
+      self._uparrow_size_approx = self.uparrow_size_approx
 
     else:  # not self.is_const
+      self._eval_val = None
       min_coef = min_val(self.coef)
       if min_coef < 0:
         # Not guaranteed ... but not sure it's worth tracking max_val ...
@@ -335,7 +395,26 @@ class ExpTerm:
     n = int(n)
     assert isinstance(n, int), n
     assert n != 0
+    if n == 1:
+      return self
+    if n == -1 and self.is_const:
+      return self._neg_const()
     return ExpTerm(self.base, self.coef * n, self.exponent)
+
+  def _neg_const(self):
+    res = ExpTerm.__new__(ExpTerm)
+    res.base = self.base
+    res.coef = -self.coef
+    res.exponent = self.exponent
+    res.sign = -self.sign
+    res.is_const = True
+    res.vars = self.vars
+    res._eval_val = -self._eval_val if self._eval_val is not None else None
+    res.uparrow_size_approx = self.uparrow_size_approx
+    res._uparrow_size_approx = self._uparrow_size_approx
+    res.depth = self.depth
+    res._shash = hash(("ET", res.base, res.coef, _struct_hash(res.exponent)))
+    return res
 
   def div_int(self, n: int):
     assert isinstance(n, int), n
@@ -379,11 +458,11 @@ def _const_exp_diff(e1, e2) -> int | None:
     return v1 - v2
   if (v1 is None) != (v2 is None):
     return None
-  if isinstance(e1, ExpInt) and isinstance(e2, ExpInt):
-    if len(e1.terms) != len(e2.terms) or e1.bases != e2.bases:
+  if type(e1) is ExpInt and type(e2) is ExpInt:
+    if e1._shape_hash != e2._shape_hash or len(e1.terms) != len(e2.terms) or e1.bases != e2.bases:
       return None
     if e1.denom == e2.denom:
-      if all(struct_eq(t1, t2) for t1, t2 in zip(e1.terms, e2.terms)):
+      if e1._terms_shash == e2._terms_shash and all(struct_eq(t1, t2) for t1, t2 in zip(e1.terms, e2.terms)):
         diff, rem = divmod(e1.const - e2.const, e1.denom)
         return diff if rem == 0 else None
     else:
@@ -675,32 +754,33 @@ def normalize_terms(terms):
   if big_terms:
     big_terms.sort(key=lambda t: uparrow_sort_key(uparrow_size_approx(t.exponent)), reverse=True)
     bucket_key = None
-    groups = []  # list of [exp, coef]
+    # Group by exponent shape hash within each uparrow_size_approx bucket so
+    # _const_exp_diff only runs on terms that can actually differ by a constant.
+    # Each group entry is [g_exp, g_coef, orig_term_or_None].
+    groups_by_shape: dict[int, list[list]] = {}
 
     def flush_groups():
-      for g_exp, g_coef in groups:
-        if g_coef:
-          new_terms.append(ExpTerm(base, g_coef, g_exp))
-      groups.clear()
-
-    def _same_approx_bucket(k1, k2):
-      if k1 == k2:
-        return True
-      if k1 is None or k2 is None:
-        return False
-      if k1[0] == 2 and k1[1] == 1 and k2[0] == 2 and k2[1] == 1:
-        return k1[2] <= k2[2] + 4 and k2[2] <= k1[2] + 4
-      return False
+      for groups in groups_by_shape.values():
+        for g_exp, g_coef, orig_term in groups:
+          if g_coef:
+            if orig_term is not None:
+              new_terms.append(orig_term)
+            else:
+              new_terms.append(ExpTerm(base, g_coef, g_exp))
+      groups_by_shape.clear()
 
     for term in big_terms:
       key = uparrow_size_approx(term.exponent)
-      if (bucket_key is not None and not _same_approx_bucket(key, bucket_key)) or len(groups) >= 32:
+      if key != bucket_key:
         flush_groups()
         bucket_key = key
-      elif bucket_key is None:
-        bucket_key = key
+      sh = _exp_shape_hash(term.exponent)
+      groups = groups_by_shape.get(sh)
+      if groups is None:
+        groups_by_shape[sh] = [[term.exponent, term.coef, term]]
+        continue
       merged = False
-      for idx, (g_exp, g_coef) in enumerate(groups):
+      for idx, (g_exp, g_coef, _orig) in enumerate(groups):
         d = _const_exp_diff(term.exponent, g_exp)
         if d is None:
           continue
@@ -710,6 +790,7 @@ def normalize_terms(terms):
             groups.pop(idx)
           else:
             groups[idx][1] = g_coef
+            groups[idx][2] = None
           merged = True
           break
         elif d > 0 and d <= EXP_THRESHOLD and abs(term.coef).bit_length() + d * log2_base <= MAX_COMBINE_BITS:
@@ -718,6 +799,7 @@ def normalize_terms(terms):
             groups.pop(idx)
           else:
             groups[idx][1] = g_coef
+            groups[idx][2] = None
           merged = True
           break
         elif d < 0 and -d <= EXP_THRESHOLD and abs(g_coef).bit_length() + (-d) * log2_base <= MAX_COMBINE_BITS:
@@ -727,10 +809,11 @@ def normalize_terms(terms):
           else:
             groups[idx][0] = term.exponent
             groups[idx][1] = g_coef
+            groups[idx][2] = None
           merged = True
           break
       if not merged:
-        groups.append([term.exponent, term.coef])
+        groups.append([term.exponent, term.coef, term])
     flush_groups()
 
   # 2. Combine terms whose exponents evaluate to int.
@@ -739,30 +822,35 @@ def normalize_terms(terms):
     prev_val = None
     prev_exp = None
     prev_coef = None
+    prev_term = None
     for val, term in int_terms:
       if prev_coef is None:
         prev_val = val
         prev_exp = term.exponent
         prev_coef = term.coef
+        prev_term = term
         continue
       d = prev_val - val
       if d == 0:
         prev_coef += term.coef
+        prev_term = None
         if prev_coef == 0:
           prev_coef = None
       elif d <= EXP_THRESHOLD and abs(prev_coef).bit_length() + d * log2_base <= MAX_COMBINE_BITS:
         prev_coef = prev_coef * (base**d) + term.coef
         prev_val = val
         prev_exp = term.exponent
+        prev_term = None
         if prev_coef == 0:
           prev_coef = None
       else:
-        new_terms.append(ExpTerm(base, prev_coef, prev_exp))
+        new_terms.append(prev_term if prev_term is not None else ExpTerm(base, prev_coef, prev_exp))
         prev_val = val
         prev_exp = term.exponent
         prev_coef = term.coef
+        prev_term = term
     if prev_coef:
-      new_terms.append(ExpTerm(base, prev_coef, prev_exp))
+      new_terms.append(prev_term if prev_term is not None else ExpTerm(base, prev_coef, prev_exp))
 
   return new_terms
 
@@ -788,20 +876,32 @@ def _exp_ge_2(exp) -> bool:
   return False
 
 
+def _max_exp_term(terms: list[ExpTerm]) -> ExpTerm:
+  """Return the dominant term by |_cmp_abs_exp_terms|, pre-filtering by uparrow_size_approx."""
+  if len(terms) == 1:
+    return terms[0]
+  max_u = max((t.uparrow_size_approx for t in terms), key=uparrow_sort_key)
+  if max_u[0] == 2 and max_u[1] == 1 and isinstance(max_u[2], (int, float)):
+    lo = max_u[2] - 4
+    top = [
+      t
+      for t in terms
+      if t.uparrow_size_approx == max_u
+      or (t.uparrow_size_approx[0] == 2 and t.uparrow_size_approx[1] == 1 and t.uparrow_size_approx[2] >= lo)
+    ]
+  else:
+    top = [t for t in terms if t.uparrow_size_approx == max_u]
+  return top[0] if len(top) == 1 else max(top, key=cmp_to_key(_cmp_abs_exp_terms))
+
+
 class ExpInt(NatExpr):
   """An integer represented by a formula: `(a1 b^n1 + a2 b^n2 + ... + c) / d`"""
 
+  # Shadow NatExpr's @property descriptor so instance attribute lookup is direct.
+  uparrow_size_approx: tuple | None = None
+
   def try_eval(self) -> int | None:
-    if not self.is_const:
-      return None
-    val = uparrow_size_approx(self)
-    top = val[-1]
-    # Check isinstance(val[1], int) because val[1] can be a symbolic ExpInt height
-    # (from Iterated_Expression); calling val[1] == 0 on an ExpInt would recurse
-    # back into ExpInt.__eq__ -> try_eval().
-    if val[0] == 2 and isinstance(val[1], int) and val[1] == 0:
-      return self.sign * top
-    return None
+    return self._eval_val
 
   def to_BigInterval(self, env=None):
     return to_BigInterval(self, env)
@@ -854,7 +954,11 @@ class ExpInt(NatExpr):
     summand t_j satisfies |t_j| <= (1 / (2 * M)) * p*, where M = len(neg_items).
     If proven, sum(|t_j|) <= p* / 2, so pos_sum - neg_sum >= p* / 2.
     """
-    p_star, p_star_bi = max(pos_items, key=lambda item: cmp_to_key(_cmp_abs_exp_terms)(item[0]))
+    if len(pos_items) == 1:
+      p_star, p_star_bi = pos_items[0]
+    else:
+      p_star = _max_exp_term([item[0] for item in pos_items])
+      p_star_bi = next(bi for t, bi in pos_items if t is p_star)
     if not (isinstance(p_star.coef, int) and p_star.coef > 0 and p_star.base >= 2):
       return None
 
@@ -925,8 +1029,28 @@ class ExpInt(NatExpr):
       self.rec_num_terms += getattr(term.exponent, "rec_num_terms", 0)
     if self.rec_num_terms > MAX_TERMS:
       raise ExpIntGaveUp(f"Too many subterms of ExpInt: {self.rec_num_terms}")
+    self.var_levels = self._compute_var_levels()
+    self._compute_hashes()
+
+  def _compute_hashes(self):
+    self._terms_shash = hash(tuple(t._shash for t in self.terms))
+    self._shape_hash = hash(tuple((t.base, _struct_hash(t.exponent)) for t in self.terms))
+    self._shash = hash(("EI", self.const, self.denom, self._terms_shash))
+
+  def _compute_var_levels(self) -> dict:
+    if self.is_const:
+      return _EMPTY_VAR_LEVELS
+    lvls: dict = {}
+    for term in self.terms:
+      for v, lvl in get_var_levels(term.exponent).items():
+        eff = max(2, lvl)
+        if eff > lvls.get(v, 0):
+          lvls[v] = eff
+    return lvls
 
   def normalize(self):
+    if self.denom == 1:
+      return
     common = gcd(self.const, self.denom)
     # Force denominator to be positive
     common = abs(common) * sign(self.denom)
@@ -972,20 +1096,23 @@ class ExpInt(NatExpr):
   def eval(self):
     self.is_const = all(term.is_const for term in self.terms)
     if self.is_const:
-      term_values = [try_eval(term) for term in self.terms]
+      term_values = [term._eval_val for term in self.terms]
       if all(v is not None for v in term_values):
         # All terms are small enough to fit in `int`s. We can represent the sum
         # precisely here.
         value = (sum(term_values) + self.const) // self.denom
-        self._uparrow_size_approx = uparrow_size_approx(value)
-        self.sign = sign(value)
+        self._eval_val = value
+        self.uparrow_size_approx = (2, 0, abs(value))
+        self._uparrow_size_approx = self.uparrow_size_approx
+        self.sign = (value > 0) - (value < 0)
 
       else:
         # At least one term is too large to fit in an `int`.
+        self._eval_val = None
         pos_terms = [term for term in self.terms if term.sign > 0]
         neg_terms = [term for term in self.terms if term.sign < 0]
-        max_pos_term = max(pos_terms, key=cmp_to_key(_cmp_abs_exp_terms)) if pos_terms else None
-        max_neg_term = max(neg_terms, key=cmp_to_key(_cmp_abs_exp_terms)) if neg_terms else None
+        max_pos_term = _max_exp_term(pos_terms) if pos_terms else None
+        max_neg_term = _max_exp_term(neg_terms) if neg_terms else None
         if max_pos_term is None:
           self._uparrow_size_approx = max_neg_term.uparrow_size_approx
           self.sign = -1
@@ -1008,14 +1135,16 @@ class ExpInt(NatExpr):
 
         # Tweak tower value for denom
         if self.denom != 1:
-          val = self.uparrow_size_approx
+          val = self._uparrow_size_approx
           if val[0] == 2:
             assert val[1] >= 1, self
             if val[1] == 1:
               top = prec_add(val[2], -math.log10(self.denom))
               self._uparrow_size_approx = (2, 1, top)
+        self.uparrow_size_approx = self._uparrow_size_approx
 
     else:  # not self.is_const
+      self._eval_val = None
       assert is_const(self.denom), self
       min_terms = [term.min_val() for term in self.terms]
       if -math.inf in min_terms:
@@ -1099,12 +1228,8 @@ class ExpInt(NatExpr):
   def __setstate__(self, state):
     self.__dict__.update(state)
     self.eval()
-
-  @property
-  def uparrow_size_approx(self) -> tuple:
-    if "_uparrow_size_approx" not in self.__dict__:
-      self.eval()
-    return self._uparrow_size_approx
+    self.var_levels = self._compute_var_levels()
+    self._compute_hashes()
 
   def __mod__(self, other):
     other_int = try_eval(other)
@@ -1164,26 +1289,48 @@ class ExpInt(NatExpr):
         )
 
     if is_simple(other):
+      other_val = other.val if type(other) is ConstInt else other
+      if other_val == 0:
+        return self
+      if self.denom == 1 and self.is_const and self._eval_val is None and type(other_val) is int:
+        res = ExpInt.__new__(ExpInt)
+        res.terms = self.terms
+        res.const = self.const + other_val
+        res.denom = 1
+        res.depth = self.depth
+        res.is_const = True
+        res._eval_val = None
+        res.uparrow_size_approx = self.uparrow_size_approx
+        res._uparrow_size_approx = self._uparrow_size_approx
+        res.sign = self.sign
+        res.bases = self.bases
+        res.base = self.base
+        res.rec_num_terms = self.rec_num_terms
+        res.var_levels = self.var_levels
+        res._shape_hash = self._shape_hash
+        res._terms_shash = self._terms_shash
+        res._shash = hash(("EI", res.const, 1, self._terms_shash))
+        return res
       return ExpInt(
         terms=self.terms,
-        const=self.const + other * self.denom,
+        const=self.const + other_val * self.denom,
         denom=self.denom,
       )
 
     if isinstance(other, ExpInt):
-      other_int = try_eval(other)
+      other_int = other._eval_val
       if other_int is not None:
         return self + other_int
-      self_int = try_eval(self)
+      self_int = self._eval_val
       if self_int is not None:
         return other + self_int
       if not ALLOW_ADD:
-        raise ExpIntGaveUp("ExpInt add is disabled (remove --no-expint-add to enable)")
+        raise ExpIntGaveUp("ExpInt add is disabled (use -F expint-add to enable)")
       new_denom = lcm(self.denom, other.denom)
       ns = new_denom // self.denom
       no = new_denom // other.denom
-      terms_s = [term.mul_int(ns) for term in self.terms]
-      terms_o = [term.mul_int(no) for term in other.terms]
+      terms_s = self.terms if ns == 1 else [term.mul_int(ns) for term in self.terms]
+      terms_o = other.terms if no == 1 else [term.mul_int(no) for term in other.terms]
       terms = normalize_terms(terms_s + terms_o)
       if terms:
         return ExpInt(
@@ -1230,7 +1377,7 @@ class ExpInt(NatExpr):
       if self_int is not None:
         return other * self_int
       if not ALLOW_MUL:
-        raise ExpIntGaveUp("ExpInt mul is disabled (remove --no-expint-mul to enable)")
+        raise ExpIntGaveUp("ExpInt mul is disabled (use -F expint-mul to enable)")
       if self.base is not None and self.base == other.base:
         new_terms = []
         for term_s in self.terms:
@@ -1350,6 +1497,25 @@ class ExpInt(NatExpr):
 
   # Boilerplate
   def __neg__(self):
+    if self.is_const:
+      res = ExpInt.__new__(ExpInt)
+      res.terms = [t._neg_const() for t in self.terms]
+      res.const = -self.const
+      res.denom = self.denom
+      res.depth = self.depth
+      res.is_const = True
+      res._eval_val = -self._eval_val if self._eval_val is not None else None
+      res.uparrow_size_approx = self.uparrow_size_approx
+      res._uparrow_size_approx = self._uparrow_size_approx
+      res.sign = -self.sign
+      res.bases = self.bases
+      res.base = self.base
+      res.rec_num_terms = self.rec_num_terms
+      res.var_levels = self.var_levels
+      res._shape_hash = self._shape_hash
+      res._terms_shash = hash(tuple(t._shash for t in res.terms))
+      res._shash = hash(("EI", res.const, res.denom, res._terms_shash))
+      return res
     return self * -1
 
   def __sub__(self, other):
@@ -1374,3 +1540,51 @@ class ExpInt(NatExpr):
 
   __radd__ = __add__
   __rmul__ = __mul__
+
+
+def sum_exp_ints(items):
+  """Sum a sequence of ints/ConstInts/ExpInts/NatExprs, batching multiple ExpInts in one pass."""
+  int_sum = 0
+  exp_ints: list[ExpInt] = []
+  others = []
+  for x in items:
+    t = type(x)
+    if t is int:
+      int_sum += x
+    elif t is ConstInt:
+      int_sum += x.val
+    elif t is ExpInt:
+      ev = x._eval_val
+      if ev is not None:
+        int_sum += ev
+      else:
+        exp_ints.append(x)
+    else:
+      others.append(x)
+
+  if not exp_ints:
+    res = int_sum
+  elif len(exp_ints) == 1:
+    res = exp_ints[0] + int_sum if int_sum else exp_ints[0]
+  else:
+    if not ALLOW_ADD:
+      raise ExpIntGaveUp("ExpInt add is disabled (use -F expint-add to enable)")
+    new_denom = math.lcm(*(e.denom for e in exp_ints))
+    all_terms = []
+    total_const = int_sum * new_denom
+    for e in exp_ints:
+      scale = new_denom // e.denom
+      total_const += scale * e.const
+      if scale == 1:
+        all_terms.extend(e.terms)
+      else:
+        all_terms.extend(t.mul_int(scale) for t in e.terms)
+    norm_terms = normalize_terms(all_terms)
+    if norm_terms:
+      res = ExpInt(terms=norm_terms, const=total_const, denom=new_denom)
+    else:
+      res = total_const // new_denom
+
+  for o in others:
+    res = res + o
+  return res

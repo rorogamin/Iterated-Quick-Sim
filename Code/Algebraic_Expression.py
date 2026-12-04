@@ -10,7 +10,7 @@ from fractions import Fraction
 from functools import reduce
 
 from Big_Interval import BigInterval
-from NatExpr import NatExpr, expr_str, is_const, to_BigInterval
+from NatExpr import _EMPTY_VAR_LEVELS, ConstInt, NatExpr, expr_str, get_var_levels, is_const, to_BigInterval
 
 
 class BadOperation(Exception):
@@ -86,13 +86,14 @@ def _eval_dag(root, fast_leaf, get_children, combine):
 
 
 def _min_fast_leaf(v):
-  if type(v) is int:
+  t = type(v)
+  if t is int or t is ConstInt:
     return (True, v)
   d = getattr(v, "__dict__", None)
   if d is not None:
     if "_cached_min_val" in d:
       return (True, d["_cached_min_val"])
-    if "min_value" in d and type(v).__name__ in ("ExpInt", "ExpTerm"):
+    if "min_value" in d and t.__name__ in ("ExpInt", "ExpTerm"):
       return (True, d["min_value"])
   if is_const(v):
     return (True, as_const(v))
@@ -110,11 +111,17 @@ def _min_combine_cached(node, resolve):
 
 
 def min_val(x):
-  if type(x) is int:
+  t = type(x)
+  if t is int or t is ConstInt:
     return x
-  d = getattr(x, "__dict__", None)
-  if d is not None and "_cached_min_val" in d:
-    return d["_cached_min_val"]
+  if t is Expression:
+    d = x.__dict__
+    if "_cached_min_val" in d:
+      return d["_cached_min_val"]
+    if type(x.const) is int and all(type(term.coef) is int for term in x.terms):
+      res = -math.inf if any(term.coef < 0 for term in x.terms) else x.const
+      d["_cached_min_val"] = res
+      return res
   return _eval_dag(
     x,
     _min_fast_leaf,
@@ -156,10 +163,13 @@ def _var_combine_cached(node, resolve):
 
 
 def variables(x):
+  t = type(x)
+  if t is int or t is ConstInt:
+    return frozenset()
   d = getattr(x, "__dict__", None)
   if d is not None and "_cached_vars" in d:
     return d["_cached_vars"]
-  if isinstance(x, int):
+  if getattr(x, "is_const", False):
     return frozenset()
   return _eval_dag(
     x,
@@ -211,6 +221,10 @@ class Variable:
 
   def __hash__(self):
     return hash(self.id)
+
+  @property
+  def var_levels(self) -> dict:
+    return {self: 1}
 
 
 def Variable_from_string(input):
@@ -310,10 +324,25 @@ class Expression(NatExpr):
     self.terms = terms
     self.const = constant
     self.is_const = len(self.terms) == 0 and is_const(self.const)
+    self.var_levels = self._compute_var_levels()
+
+  def _compute_var_levels(self) -> dict:
+    if self.is_const:
+      return _EMPTY_VAR_LEVELS
+    lvls = dict(get_var_levels(self.const))
+    for term in self.terms:
+      for v, lvl in get_var_levels(term.coef).items():
+        if lvl > lvls.get(v, 0):
+          lvls[v] = lvl
+      for vp in term.vars:
+        if 1 > lvls.get(vp.var, 0):
+          lvls[vp.var] = 1
+    return lvls
 
   def __setstate__(self, state):
     self.__dict__.update(state)
     self.is_const = len(self.terms) == 0 and is_const(self.const)
+    self.var_levels = self._compute_var_levels()
 
   def _str_tokens(self):
     if len(self.terms) == 0:

@@ -46,12 +46,6 @@ def add_option_group(parser):
     help="Max tape size to allow. [Default: %default]",
   )
   group.add_option(
-    "--max-steps-per-macro",
-    type=int,
-    default=10_000,
-    help="Maximum base TM steps within one Macro step before giving up. [Default: %default]",
-  )
-  group.add_option(
     "--lin-steps",
     type=int,
     default=127,
@@ -138,11 +132,9 @@ def setup_macromachine(base_tm, options, tm_record):
   machine = base_tm
   # Do not create a 1-Block Macro-Machine (just use base machine)
   if block_size != 1:
-    machine = Turing_Machine.Block_Macro_Machine(
-      machine, block_size, max_sim_steps_per_symbol=options.max_steps_per_macro
-    )
+    machine = Turing_Machine.Block_Macro_Machine(machine, block_size)
   if getattr(options, "backsymbol", True):
-    machine = Turing_Machine.Backsymbol_Macro_Machine(machine, max_sim_steps_per_symbol=options.max_steps_per_macro)
+    machine = Turing_Machine.Backsymbol_Macro_Machine(machine)
 
   return machine, block_size
 
@@ -230,7 +222,11 @@ def simulate_machine(
       if use_iterated:
         if options.prover_level < Proof_System.ProverLevel.ITERATED:
           options.prover_level = Proof_System.ProverLevel.ITERATED
-        Iterated_Expression.ALLOW_MOD_ITERATED = bool(getattr(options, "exp_mod_iterated", True))
+        if getattr(options, "_explicit_features", None):
+          _allow_mod = bool(getattr(options, "mod_iterated", False))
+        else:
+          _allow_mod = bool(getattr(options, "exp_mod_iterated", getattr(options, "mod_iterated", True)))
+        Iterated_Expression.ALLOW_MOD_ITERATED = _allow_mod
         lvl_str = str(getattr(options, "iterated_level", "omega+1")).strip().lower()
         lvl_map = {
           "0": Iterated_Proof_System.IteratedProverLevel.NONE,
@@ -317,12 +313,6 @@ def simulate_machine(
 
     elif sim.op_state in (Turing_Machine.RUNNING, Turing_Machine.OVER_LOOPS):
       sim_info.result.unknown_info.over_loops.num_loops = sim.total_loops
-
-    elif sim.op_state == Turing_Machine.OVER_STEPS_IN_MACRO:
-      over_steps_in_macro_info = sim_info.result.unknown_info.over_steps_in_macro
-      over_steps_in_macro_info.macro_symbol = str(sim.tape.get_top_symbol())
-      over_steps_in_macro_info.macro_state = str(sim.state)
-      over_steps_in_macro_info.macro_dir_is_right = sim.dir == Turing_Machine.RIGHT
 
     elif sim.op_state == Turing_Machine.EXPRESSION_TOO_COMPLEX:
       over_expr_info = sim_info.result.unknown_info.over_expression_too_complex

@@ -28,12 +28,21 @@ from Iterated_Expression import IteratedExprGaveUp
 from Macro import Block_Finder, Iterated_Proof_System, Proof_System, Simulator, Tape, Turing_Machine
 from NatExpr import approx_and_full_str, approx_str, uparrow_sort_key
 
-IQS_VERSION = "1.0.22.1"
+IQS_VERSION = "1.0.23"
 
 
 class Iterated_Simulator(Simulator.Simulator):
   # Subclass of Simulator.Simulator that plugs in Iterated_Proof_System and safely
   # handles transfinite SymbolicFGHExpr counts without crashing BigInterval or int eval.
+
+  _share_loop_budget_with_eval = False
+
+  @property
+  def total_loops(self) -> int:
+    # IQS's loop budget historically counts base/macro/chain/rule/prover loops but
+    # not macro-table evaluation loops (those are an implementation detail and vary
+    # with table caching). Keep that contract stable for -n/--max-loops and certs.
+    return self.num_loops + (self.prover.num_loops if getattr(self, "prover", None) else 0)
 
   def __init__(
     self,
@@ -279,6 +288,29 @@ def _format_tape_for_cert(tape: Tape.Chain_Tape, state) -> dict[str, Any]:
   }
 
 
+def _cert_macro_config(sim: "Iterated_Simulator", block_size: int, backsymbol: bool, init_state: int) -> dict[str, Any]:
+  opts = getattr(sim, "options", None)
+  legacy_zero = bool(getattr(opts, "exp_zero_exponents", True))
+  zero_start = bool(getattr(opts, "zero_exponents_start", legacy_zero))
+  zero_end = bool(getattr(opts, "zero_exponents_end", legacy_zero))
+  mod_iterated = bool(getattr(opts, "mod_iterated", getattr(opts, "exp_mod_iterated", True)))
+  return {
+    "block_size": int(block_size),
+    "backsymbol": bool(backsymbol),
+    "init_state": int(init_state),
+    "prover_level": int(getattr(opts, "prover_level", Iterated_Proof_System.MAX_PROVER_LEVEL)),
+    "motif_rle": bool(getattr(opts, "motif_rle", getattr(sim.tape, "motif_rle", False))),
+    "strict_proven": bool(getattr(opts, "strict_proven", False)),
+    "zero_exponents_start": zero_start,
+    "zero_exponents_end": zero_end,
+    "mod_iterated": mod_iterated,
+    # Legacy keys keep older verifiers and fixtures readable; mirror the effective values.
+    "exp_zero_exponents": zero_end,
+    "exp_mod_iterated": mod_iterated,
+    "inductive": bool(getattr(opts, "inductive", True)),
+  }
+
+
 def build_proof_certificate(
   base_machine: Turing_Machine.Simple_Machine,
   sim: Iterated_Simulator,
@@ -294,7 +326,6 @@ def build_proof_certificate(
     Turing_Machine.INF_REPEAT: "INF_REPEAT",
     Turing_Machine.RUNNING: "RUNNING",
     Turing_Machine.OVER_LOOPS: "OVER_LOOPS",
-    Turing_Machine.OVER_STEPS_IN_MACRO: "OVER_STEPS_IN_MACRO",
     Turing_Machine.EXPRESSION_TOO_COMPLEX: "EXPRESSION_TOO_COMPLEX",
   }
   status = status_map.get(sim.op_state, str(sim.op_state))
@@ -347,17 +378,7 @@ def build_proof_certificate(
     "tm_tnf": tnf,
     "num_states": int(base_machine.num_states),
     "num_symbols": int(base_machine.num_symbols),
-    "macro_config": {
-      "block_size": int(block_size),
-      "backsymbol": bool(backsymbol),
-      "init_state": _init_st,
-      "prover_level": int(getattr(getattr(sim, "options", None), "prover_level", Iterated_Proof_System.MAX_PROVER_LEVEL)),
-      "motif_rle": bool(getattr(getattr(sim, "options", None), "motif_rle", getattr(sim.tape, "motif_rle", False))),
-      "strict_proven": bool(getattr(getattr(sim, "options", None), "strict_proven", False)),
-      "exp_zero_exponents": bool(getattr(getattr(sim, "options", None), "exp_zero_exponents", True)),
-      "exp_mod_iterated": bool(getattr(getattr(sim, "options", None), "exp_mod_iterated", True)),
-      "inductive": bool(getattr(getattr(sim, "options", None), "inductive", True)),
-    },
+    "macro_config": _cert_macro_config(sim, block_size, backsymbol, _init_st),
     "outcome": {
       "status": status,
       "total_loops": int(sim.total_loops),
@@ -391,8 +412,6 @@ def create_default_iterated_options(prover_level: int = int(Iterated_Proof_Syste
   opts.print_rules = False
   opts.max_loops = 10_000
   opts.bf_loops = 10_000
-  opts.max_steps_in_block = 1_000_000
-  opts.max_steps_in_backsymbol = 1_000
   opts.print_time = 5.0
   opts.time_limit = 0.0
   opts.freeze_prover = False
@@ -435,9 +454,19 @@ def run_iterated_sim(
   _prev_allow_mul = Exp_Int.ALLOW_MUL
   _prev_max_depth = Exp_Int.MAX_DEPTH
   _prev_max_terms = Exp_Int.MAX_TERMS
-  _want_mod = bool(getattr(options, "exp_mod_iterated", False)) and not getattr(options, "no_exp_mod_iterated", False)
+  _explicit = bool(getattr(options, "_explicit_features", None))
+  _legacy_mod = getattr(options, "exp_mod_iterated", None)
+  if _explicit or _legacy_mod is None:
+    _want_mod = bool(getattr(options, "mod_iterated", False))
+  else:
+    _want_mod = bool(_legacy_mod) and not getattr(options, "no_exp_mod_iterated", False)
   sim_opts = copy.copy(options)
   sim_opts.exp_mod_iterated = _want_mod
+  sim_opts.mod_iterated = _want_mod
+  _legacy_zero = getattr(options, "exp_zero_exponents", None)
+  if _legacy_zero is not None and not _explicit:
+    sim_opts.zero_exponents_start = bool(_legacy_zero)
+    sim_opts.zero_exponents_end = bool(_legacy_zero)
   use_big_interval = getattr(sim_opts, "use_big_interval", True)
   time_limit = float(getattr(sim_opts, "time_limit", 0.0) or 0.0)
   run_t0 = time.monotonic()
@@ -467,13 +496,9 @@ def run_iterated_sim(
       block_size = 1
 
     if block_size != 1:
-      machine = Turing_Machine.Block_Macro_Machine(
-        machine, block_size, max_sim_steps_per_symbol=sim_opts.max_steps_in_block
-      )
+      machine = Turing_Machine.Block_Macro_Machine(machine, block_size)
     if back:
-      machine = Turing_Machine.Backsymbol_Macro_Machine(
-        machine, max_sim_steps_per_symbol=sim_opts.max_steps_in_backsymbol
-      )
+      machine = Turing_Machine.Backsymbol_Macro_Machine(machine)
 
     _AE.Variable.num_vars = 0
     Tape.Chain_Tape.num_copies = 0
@@ -655,8 +680,10 @@ def main():
   parser.add_option("--bf-loops", type=int, default=10_000, help="Block Finder loops. [Default: %default]")
   parser.add_option("--freeze-prover", action="store_true", help="Freeze prover after first print")
   parser.add_option("--start-state", "-s", default="A", help="Override start state [Default: %default]")
-  parser.add_option("--max-steps-in-block", type=int, default=1_000_000)
-  parser.add_option("--max-steps-in-backsymbol", type=int, default=1_000)
+  parser.add_option("--max-steps-in-block", type=int, default=1_000_000,
+                    help="Deprecated and ignored (upstream removed per-symbol base-step caps); use --max-loops.")
+  parser.add_option("--max-steps-in-backsymbol", type=int, default=1_000,
+                    help="Deprecated and ignored (upstream removed per-symbol base-step caps); use --max-loops.")
   parser.add_option("--print-time", type=float, default=5.0)
   parser.add_option("--max-print-chars", type=int, default=300)
   parser.add_option("--latex", action="store_true", help="Also print the nonzero score as a LaTeX formula when it is an ExpInt")
@@ -740,8 +767,16 @@ def main():
   _EXP_CONFLICT_MAP = {
     "exp_zero_exponents": ("exp_zero_exponents", True),
     "no_exp_zero_exponents": ("exp_zero_exponents", False),
+    # Features' deprecated --exp-zero-exponents alias (sets zero_exponents_start).
+    "zero_exponents_start": ("exp_zero_exponents", True),
     "exp_mod_iterated": ("exp_mod_iterated", True),
     "no_exp_mod_iterated": ("exp_mod_iterated", False),
+  }
+  # Deprecated Feature callbacks have dest=None, so match their flag strings directly.
+  _EXP_CONFLICT_FLAGS = {
+    "--exp-zero-exponents": ("exp_zero_exponents", True),
+    "--exp-zero-exponents-start": ("exp_zero_exponents", True),
+    "--exp-mod-iterated": ("exp_mod_iterated", True),
   }
   _seen_dest_vals: dict[str, set[bool]] = {}
   for _tok in sys.argv[1:]:
@@ -751,8 +786,15 @@ def main():
       continue
     _opt_str = _tok.split("=", 1)[0]
     _matches = [o for o in parser._long_opt if o.startswith(_opt_str)]
-    if len(_matches) == 1:
+    _opt_obj = None
+    if _opt_str in parser._long_opt:
+      _opt_obj = parser._long_opt[_opt_str]
+    elif len(_matches) == 1:
       _opt_obj = parser._long_opt[_matches[0]]
+    if _opt_str in _EXP_CONFLICT_FLAGS:
+      _cdest, _cval = _EXP_CONFLICT_FLAGS[_opt_str]
+      _seen_dest_vals.setdefault(_cdest, set()).add(_cval)
+    elif _opt_obj is not None:
       if _opt_obj.dest in _EXP_CONFLICT_MAP:
         _cdest, _cval = _EXP_CONFLICT_MAP[_opt_obj.dest]
         _seen_dest_vals.setdefault(_cdest, set()).add(_cval)
@@ -762,6 +804,13 @@ def main():
     if len(_vals) > 1:
       _flag_name = _dest.replace("_", "-")
       parser.error(f"Conflicting flags: cannot specify both --{_flag_name} and --no-{_flag_name}")
+
+  if options.max_steps_in_block != 1_000_000 or options.max_steps_in_backsymbol != 1_000:
+    print(
+      "Warning: --max-steps-in-block/--max-steps-in-backsymbol are deprecated and ignored; "
+      "use --max-loops for the overall loop budget.",
+      file=sys.stderr,
+    )
 
   tm_arg = args[0].strip()
   if not tm_arg:
@@ -802,16 +851,18 @@ def main():
 
   # Enable zero-exponent and modular iterated-expression support by default for Level >= 3
   # unless explicitly disabled via --no-exp-zero-exponents / --no-exp-mod-iterated.
+  # A -F/--feature choice is explicit and is never overwritten by these defaults.
+  options._features_explicit = bool(getattr(options, "_explicit_features", None))
   if getattr(options, "prover_level", 0) >= 3:
-    import Iterated_Expression
-    if not getattr(options, "no_exp_zero_exponents", False):
-      options.exp_zero_exponents = True
-    else:
-      options.exp_zero_exponents = False
-    if not getattr(options, "no_exp_mod_iterated", False):
-      options.exp_mod_iterated = True
-    else:
-      options.exp_mod_iterated = False
+    _explicit = getattr(options, "_explicit_features", set())
+    _zero_default = not getattr(options, "no_exp_zero_exponents", False)
+    _mod_default = not getattr(options, "no_exp_mod_iterated", False)
+    if "zero_exponents_start" not in _explicit:
+      options.zero_exponents_start = _zero_default
+    if "zero_exponents_end" not in _explicit:
+      options.zero_exponents_end = _zero_default
+    if "mod_iterated" not in _explicit:
+      options.mod_iterated = _mod_default
 
   sim, _ = run_iterated_sim(machine, options.block_size, options.backsymbol, options)
 
@@ -839,9 +890,6 @@ def main():
   elif sim.op_state == Turing_Machine.EXPRESSION_TOO_COMPLEX:
     status_name = "EXPRESSION_TOO_COMPLEX"
     exit_code = 4
-  elif sim.op_state == Turing_Machine.OVER_STEPS_IN_MACRO:
-    status_name = "OVER_STEPS_IN_MACRO"
-    exit_code = 5
   elif (
     sim.op_state in (Turing_Machine.OVER_LOOPS, Turing_Machine.RUNNING)
     or (options.max_loops and sim.total_loops >= options.max_loops)
@@ -944,10 +992,6 @@ def main():
     print("Expression too complex")
     print("Info:", sim.op_details[0] if sim.op_details else "")
     return 4
-  elif sim.op_state == Turing_Machine.OVER_STEPS_IN_MACRO:
-    print("Over base steps in a single Macro step")
-    print("Info:", sim.op_details)
-    return 5
   elif sim.op_state == Turing_Machine.OVER_LOOPS:
     delta_loop, remaining_loops = sim.op_details
     print(

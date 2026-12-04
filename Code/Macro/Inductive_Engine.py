@@ -1448,14 +1448,12 @@ def select_best_block_size(
   best_score = None
   for bs in candidates:
     try:
-      macro_tm = tm if bs == 1 else Turing_Machine.Block_Macro_Machine(tm, bs, max_sim_steps_per_symbol=min(getattr(opts, 'max_steps_in_block', 1_000_000), 100_000))
+      macro_tm = tm if bs == 1 else Turing_Machine.Block_Macro_Machine(tm, bs)
       if use_back:
-        macro_tm = Turing_Machine.Backsymbol_Macro_Machine(macro_tm, max_sim_steps_per_symbol=min(getattr(opts, 'max_steps_in_backsymbol', 1_000), 1_000))
+        macro_tm = Turing_Machine.Backsymbol_Macro_Machine(macro_tm)
       sub_opts = copy.copy(opts)
       sub_opts.prover_level = min(req_level, 3)
       sub_opts.compute_steps = False
-      sub_opts.max_steps_in_block = min(getattr(opts, 'max_steps_in_block', 1_000_000), 100_000)
-      sub_opts.max_steps_in_backsymbol = min(getattr(opts, 'max_steps_in_backsymbol', 1_000), 1_000)
       sub_opts.quiet = True
       sub_opts.verbose_prover = False
       sub_opts.print_new_rules = False
@@ -1503,95 +1501,6 @@ def select_best_block_size(
         best_bs = bs
       if decided:
         return bs
-    except Exception:
+    except (Exp_Int.ExpIntGaveUp, Iterated_Expression.IteratedExprGaveUp, ArithmeticError, RecursionError, MemoryError):
       continue
   return best_bs
-
-
-def run_inductive_sim(
-  tm: Any,
-  opts: Any,
-  block_size: int | None = None,
-  backsymbol: bool = True,
-  max_loops: int = 100_000,
-  stall_trigger_loops: int = 1_500,
-  probe_max_loops: int = 80_000,
-  verbose: bool = False,
-) -> tuple[Simulator.Simulator, StructuralLemmaProver, int]:
-  _prev_allow_mod = Iterated_Expression.ALLOW_MOD_ITERATED
-  Iterated_Expression.ALLOW_MOD_ITERATED = True
-  try:
-    return _run_inductive_sim_inner(tm, opts, block_size, backsymbol, max_loops, stall_trigger_loops, probe_max_loops, verbose)
-  finally:
-    Iterated_Expression.ALLOW_MOD_ITERATED = _prev_allow_mod
-
-
-def _run_inductive_sim_inner(
-  tm: Any,
-  opts: Any,
-  block_size: int | None = None,
-  backsymbol: bool = True,
-  max_loops: int = 100_000,
-  stall_trigger_loops: int = 1_500,
-  probe_max_loops: int = 80_000,
-  verbose: bool = False,
-) -> tuple[Simulator.Simulator, StructuralLemmaProver, int]:
-  if block_size is None:
-    block_size = select_best_block_size(tm, opts)
-  base_macro = (
-    tm
-    if block_size == 1
-    else Turing_Machine.Block_Macro_Machine(
-      tm, block_size, max_sim_steps_per_symbol=getattr(opts, "max_steps_in_block", 1_000_000)
-    )
-  )
-  macro_tm = (
-    Turing_Machine.Backsymbol_Macro_Machine(
-      base_macro, max_sim_steps_per_symbol=getattr(opts, "max_steps_in_backsymbol", 1_000)
-    )
-    if backsymbol
-    else base_macro
-  )
-  sim_opts = copy.copy(opts)
-  if getattr(sim_opts, 'prover_level', 0) > 3:
-    sim_opts.prover_level = 3
-  sim = Simulator.Simulator(macro_tm, sim_opts)
-  sim.prover = Iterated_Proof_System(macro_tm, opts)
-  sim.prover.iterated_prover_level = IteratedProverLevel.OMEGA_PLUS_1
-
-  ind_prover = StructuralLemmaProver(macro_tm, opts, probe_max_loops=probe_max_loops, verbose=verbose)
-
-  # Track the clean entry snapshot when a giant motif block first appears;
-  # if the flat loop prover does not finish it within stall_trigger_loops,
-  # run structural induction from that clean entry snapshot.
-  seen_giant: dict[tuple, tuple[int, Any, Tape.Chain_Tape]] = {}
-  for _ in range(max_loops):
-    sim.step()
-    if sim.op_state != Turing_Machine.RUNNING:
-      break
-
-    if len(sim.tape.tape[0]) + len(sim.tape.tape[1]) <= 14:
-      cands = ind_prover._find_giant_candidate_blocks(sim.tape)
-      if cands:
-        s, i, sym, _ = cands[0]
-        if isinstance(sym, Tape.Motif_Symbol):
-          gkey = (s, i, sym)
-          if gkey not in seen_giant:
-            seen_giant[gkey] = (sim.num_loops, sim.state, sim.tape.copy())
-
-    if seen_giant and sim.num_loops % 100 == 0:
-      for gkey, (first_loop, snap_state, snap_tape) in list(seen_giant.items()):
-        if sim.num_loops - first_loop >= stall_trigger_loops:
-          # Restore clean entry snapshot to attempt structural induction
-          saved_state, saved_tape, saved_dir = sim.state, sim.tape, sim.dir
-          sim.state, sim.tape, sim.dir = snap_state, snap_tape.copy(), snap_tape.dir
-          lemma = ind_prover.try_induce_step(sim)
-          if lemma is not None:
-            seen_giant.clear()
-            break
-          else:
-            sim.state, sim.tape, sim.dir = saved_state, saved_tape, saved_dir
-            del seen_giant[gkey]
-      if sim.op_state != Turing_Machine.RUNNING:
-        break
-  return sim, ind_prover, block_size

@@ -1,4 +1,4 @@
-# Iterated-Quick-Sim (`v1.0.22.1`)
+# Iterated-Quick-Sim (`v1.0.23`)
 
 An ordinal-accelerated Turing Machine simulator, formal inductive `Level-ω` / `Level-(ω+1)` halting prover, crash-proof parallel batch scanner, and standalone certificate verifier built on top of Shawn and Terry Ligocki's Busy Beaver codebase.
 
@@ -35,7 +35,7 @@ python3 -O Iterated_Quick_Sim.py ../Machines/2x2-6-4
 python3 -O Iterated_Quick_Sim.py ../Machines/2x2-6-4 --json
 ```
 
-### Status output (`v1.0.22.1`)
+### Status output (`v1.0.23`)
 
 Each periodic print is one compact block, and the final halt adds only `Nonzeros` and `Max Span`:
 
@@ -160,7 +160,7 @@ print(sim.op_state, summary["proof_classification"])
 | `--no-inductive` | off | Disable the heuristic structural-induction lemma prover. |
 | `--export-cert=<path>` | none | Export a JSON proof certificate on decided outcomes. Pass `--export-partial-cert` to export undecided runs. |
 | `--latex` | off | Print a compact LaTeX formula for an `ExpInt` score; other score types print a one-line note instead. |
-| `--version` | off | Print IQS version (`1.0.22.1`) and exit. |
+| `--version` | off | Print IQS version (`1.0.23`) and exit. |
 | `-q` / `--quiet`, `-v` / `--verbose` | off | Quiet or verbose simulator/prover output. |
 
 ### Tips for Hard Machines
@@ -180,7 +180,7 @@ print(sim.op_state, summary["proof_classification"])
 | **`3x4-t2048`** | `python3 -O Iterated_Quick_Sim.py ../Machines/3x4-t2048 --strict-proven` | **`FORMAL_INDUCTIVE_PROOF`** |
 | **`10x2-Green`–`15x2-Green`** | `python3 -O Iterated_Quick_Sim.py ../Machines/15x2-Green -n 2 --strict-proven` | **`FORMAL_INDUCTIVE_PROOF`** |
 | **`BB(7)`** | `python3 -O Iterated_Quick_Sim.py 1RB0LC_1LC1RA_1RE0LD_0RB0LG_1RF0RC_1LG1RZ_0LC1RB --no-steps` | `HEURISTIC_EXTRAPOLATION` (`structural=2`) |
-| **`7x2-a11-Pavel`** | `python3 -O Iterated_Quick_Sim.py ../Machines/7x2-a11-Pavel -n 6 --max-loops=100000` | `HEURISTIC_EXTRAPOLATION` (`omega=1, compositional=1`) |
+| **`7x2-a11-Pavel`** | `python3 -O Iterated_Quick_Sim.py ../Machines/7x2-a11-Pavel -n 6 --max-loops=100000` | `HEURISTIC_EXTRAPOLATION` (`omega=1, compositional=0`) |
 | **`3x4-a14`** | `python3 -O Iterated_Quick_Sim.py ../Machines/3x4-a14 -n 2 --max-loops=150000` | `HEURISTIC_EXTRAPOLATION` (`omega=1, omega+1=9`) |
 
 ---
@@ -193,20 +193,25 @@ print(sim.op_state, summary["proof_classification"])
 | `6` | `INF_REPEAT` | Decided non-halting (proven infinite) |
 | `3` | `OVER_LOOPS` / `LOOPCAP` | Undecided: reached `--max-loops` (pass `--max-loops=0` for unlimited) |
 | `4` | `EXPRESSION_TOO_COMPLEX` | Undecided: hit `--max-exp-depth` or `--max-exp-terms` complexity limit |
-| `5` | `OVER_STEPS_IN_MACRO` | Undecided: exceeded `--max-steps-in-block` in a single macro step |
 | `7` | `OVER_TIME` | Undecided: reached `--time-limit` wall-clock cutoff |
 | `2` | Invalid Arguments | CLI usage error (missing/empty machine argument, invalid flag or level) |
 | `1` | Runtime Error | Unexpected internal error |
 
 ---
 
-## 6. Running the Test Suite & Changelog (`v1.0.22.1`)
+## 6. Running the Test Suite & Changelog (`v1.0.23`)
 
-Run the full test suite (35 files, 362 tests) from `Code/`:
+Run the full test suite (36 files, 401 tests) from `Code/`:
 
 ```bash
 python3 -O -m unittest discover -s . -p "test_*.py"
 ```
+
+### Updated in `v1.0.23`
+1. **Upstream sync**: merged all `sligocki/busy-beaver` `main` changes after `ed839366` through `6aa0e12` into IQS — the `Features.py` feature-flag system, the rewritten `Benchmark.py` plus `Benchmark_Worker.py`/`Benchmark_Profile.py`, faster `Exp_Int` shape hashing/normalization, `Proof_System` fail-fast caches, `_stripped`/`sum_exp_ints`, and the shared loop-budget accounting. Updated `Machines/7x2-w2` and the `benchmarks/datasets` + `truth.jsonl` data to the upstream versions.
+2. **IQS compatibility**: restored IQS's user-facing loop accounting (`total_loops` excludes macro-table evaluation loops, so `-n`/`--max-loops` and exported certificates keep their old numbers); mapped the legacy `exp_zero_exponents`/`exp_mod_iterated` flags back to upstream's split `zero_exponents_start`/`zero_exponents_end`/`mod_iterated`; kept `Diff_Rule(..., level=...)` working; kept `divmod` restricted to divisor 1; restored the `modifiers`/`plus_const_blocks` benchmark preset; fixed `--exp-zero-exponents` conflict detection, made `-F`/`--feature` choices win over the legacy defaults, recorded the resolved feature flags in exported certificates so `--strict-replay` round-trips them, and made the removed `--max-steps-in-block`/`--max-steps-in-backsymbol` caps warn instead of silently doing nothing.
+3. **Bug fixes**: `Exp_Int._max_exp_term` no longer crashes when an ordinal (`ω`) exponent shape is compared with a finite one — this was crashing tape span evaluation on transfinite machines; `verify_cert` now agrees with the restored loop counts.
+4. **Version**: `IQS_VERSION`, `pyproject.toml` and the README are now `1.0.23`; the verifier still accepts `1.0.21.x`/`1.0.22.x` certificates. Full suite: **401 tests, all passing**.
 
 ### Fixed in `v1.0.22`
 1. **Malformed `macro_config` crashed the verifier (`verify_cert.py`)**: a certificate with `"macro_config": null` raised an uncaught `AttributeError: 'NoneType' object has no attribute 'get'` instead of a verification failure. `_macro_config()` now normalises a missing/null config to the documented defaults and rejects any other non-object type with `CertVerificationError`; the CLI also reports any residual unexpected exception as `VERIFICATION FAILED` (exit `1`) rather than a traceback.

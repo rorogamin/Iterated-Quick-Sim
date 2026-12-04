@@ -48,7 +48,7 @@ class MacroSimulatorTest(unittest.TestCase):
     tm = IO.parse_tm("1RB1RC_0LC1LA_0LD1LB_0RD1RE_1LC0RA")
     tm = Turing_Machine.Backsymbol_Macro_Machine(tm)
     sim = Simulator.Simulator(tm, self.options)
-    sim.loop_run(100)
+    sim.loop_run(150)
     self.assertEqual(sim.op_state, Turing_Machine.INF_REPEAT)
 
   def test_bug_rec_diff(self):
@@ -353,12 +353,11 @@ class MacroSimulatorTest(unittest.TestCase):
     self.options.limited_rules = False
     self.options.block_size = 2
     self.options.backsymbol = True
-    self.options.max_steps_in_backsymbol = 250
     self.options.compute_steps = False
     tm = IO.parse_tm("1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC")
 
     machine = Turing_Machine.Block_Macro_Machine(tm, 2)
-    machine = Turing_Machine.Backsymbol_Macro_Machine(machine, max_sim_steps_per_symbol=250)
+    machine = Turing_Machine.Backsymbol_Macro_Machine(machine)
     sim_chunked = Simulator.Simulator(machine, self.options)
     proof_start_total = None
     proof_prover_loops = 0
@@ -391,11 +390,106 @@ class MacroSimulatorTest(unittest.TestCase):
     sim = Simulator.Simulator(machine, self.options)
     sim.loop_seek(budget)
     self.assertEqual(sim.op_state, Turing_Machine.OVER_LOOPS)
-    self.assertEqual(sim.total_loops, sim.num_loops + sim.prover.num_loops)
+    self.assertEqual(sim.total_loops, sim.num_loops + sim.prover.num_loops + sim.machine.total_eval_loops)
     self.assertGreater(sim.prover.num_loops, 0)
     self.assertLess(sim.total_loops, budget)
     delta_loop, remaining_loops = sim.op_details
     self.assertGreater(delta_loop, remaining_loops)
+
+  def test_macro_eval_loops_counted_and_budgeted(self):
+    # Verify Block + Backsymbol evaluation loops are counted in total_loops,
+    # respect max_loops budget (returning OVER_LOOPS), and do not poison trans_table.
+    tm = IO.parse_tm("1RB1RD_1LC1RA_1RB1LD_1RE0LC_0LC0RA")
+    block_tm = Turing_Machine.Block_Macro_Machine(tm, 4)
+    back_tm = Turing_Machine.Backsymbol_Macro_Machine(block_tm)
+    sim = Simulator.Simulator(back_tm, self.options)
+
+    # Very tiny max_loops budget should stop inside macro eval with OVER_LOOPS
+    # without caching the incomplete transition.
+    sim.step(max_loops=2)
+    self.assertEqual(sim.op_state, Turing_Machine.OVER_LOOPS)
+    self.assertGreater(back_tm.total_eval_loops, 0)
+    self.assertEqual(len(back_tm.trans_table), 0)
+    self.assertEqual(sim.total_loops, sim.num_loops + sim.prover.num_loops + back_tm.total_eval_loops)
+
+    # Resuming with a larger budget should succeed and populate trans_table cleanly.
+    sim.op_state = Turing_Machine.RUNNING
+    sim.loop_seek(500)
+    self.assertGreater(len(back_tm.trans_table), 0)
+    self.assertGreater(block_tm.num_eval_loops, 0)
+    self.assertGreater(back_tm.num_eval_loops, 0)
+    self.assertEqual(back_tm.total_eval_loops, block_tm.num_eval_loops + back_tm.num_eval_loops)
+
+  def test_print_self_format(self):
+    import contextlib
+    import io
+    import re
+
+    tm = IO.parse_tm("1RB0RA_1LC1LF_1RD0LB_1RA1LE_1LH0LC_1RG1LD_0RG0RF_1RG1RZ")
+    tm = Turing_Machine.Block_Macro_Machine(tm, 6)
+    tm = Turing_Machine.Backsymbol_Macro_Machine(tm)
+    self.options.prover_level = Proof_System.ProverLevel.ITERATED
+    sim = Simulator.Simulator(tm, self.options)
+    sim.loop_run(5_000)
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+      sim.print_self()
+    out = buf.getvalue()
+
+    self.assertRegex(out, r"Loops: [\d_]+ \(\d+% Base, \d+% Macro, \d+% Chain, \d+% Prover, \d+% Rule\)")
+    # Reverse-sorted single-line rules by level
+    m = re.search(r"Rules by level: (\{[^}]*\})", out)
+    self.assertIsNotNone(m, out)
+    levels = [int(k) for k in re.findall(r"(\d+):", m.group(1))]
+    self.assertEqual(levels, sorted(levels, reverse=True))
+    self.assertGreaterEqual(len(levels), 2)
+
+    self.assertRegex(out, r"Elapsed time: \d+\.\d{3}s")
+    self.assertIn("Max Span:", out)
+    self.assertNotIn("Tape copies:", out)
+    self.assertNotIn("Iterated rules proven:", out)
+    self.assertNotIn("Num Nonzeros:", out)
+    self.assertNotIn("\nSpan:", out)
+    self.assertNotIn("Times Applied:", out)
+
+  def test_short_approx_str_and_tape_rep(self):
+    from Big_Interval import BigInterval, Knuth10
+    from Macro.Tape import Repeated_Symbol
+    from NatExpr import NatExpr, short_approx_str
+
+    class FakeHuge(NatExpr):
+      is_const = True
+
+      def __init__(self, approx, formula="x" * 150):
+        self._approx = approx
+        self._formula = formula
+
+      @property
+      def uparrow_size_approx(self):
+        return self._approx
+
+      def try_eval(self):
+        return None
+
+      def __str__(self):
+        return self._formula
+
+    inner = FakeHuge((9, FakeHuge((8, 100))))
+    outer = FakeHuge((10, inner))
+    self.assertEqual(short_approx_str(outer), "10↑¹⁰ ...")
+    self.assertEqual(Repeated_Symbol("1", outer).to_string(False, False), "1^(10↑¹⁰ ...)")
+    self.assertEqual(Repeated_Symbol("1", outer).to_string(False, True), f"1^{'x' * 150}")
+
+    small_arg = FakeHuge((4, 5))
+    self.assertEqual(short_approx_str(small_arg), "~10↑⁴ 5")
+    self.assertEqual(Repeated_Symbol("0", small_arg).to_string(False, False), "0^(~10↑⁴ 5)")
+
+    huge_tet = FakeHuge((2, 19_063_993_712_465, 10.0))
+    self.assertEqual(short_approx_str(huge_tet), "~10↑↑10^13.3")
+
+    bi = BigInterval(Knuth10(1000, 0, 0, 1), Knuth10(1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+    self.assertEqual(short_approx_str(bi), "10↑¹⁰ ...")
 
 
 if __name__ == "__main__":

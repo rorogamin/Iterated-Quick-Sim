@@ -205,7 +205,7 @@ class TestBigInterval(unittest.TestCase):
     bi_t15 = score_expr.to_BigInterval()
     self.assertEqual(bi_t15.approx_str(), "[10↑↑15, 10↑↑16]")
 
-  def _run_tm_nonzeros_bi(self, tm_or_path, block_size, max_loops=0, max_steps_back=1000):
+  def _run_tm_nonzeros_bi(self, tm_or_path, block_size, max_loops=0):
     parser = optparse.OptionParser()
     Simulator.add_option_group(parser)
     opts, _ = parser.parse_args(["-l", "max"])
@@ -216,7 +216,7 @@ class TestBigInterval(unittest.TestCase):
       root = os.path.normpath(os.path.join(os.path.dirname(__file__), os.pardir))
       tm = IO.get_tm(os.path.join(root, tm_or_path))
     m = Turing_Machine.Block_Macro_Machine(tm, block_size)
-    m = Turing_Machine.Backsymbol_Macro_Machine(m, max_sim_steps_per_symbol=max_steps_back)
+    m = Turing_Machine.Backsymbol_Macro_Machine(m)
     sim = Simulator.Simulator(m, opts)
     if max_loops:
       sim.loop_seek(max_loops)
@@ -238,13 +238,13 @@ class TestBigInterval(unittest.TestCase):
     bi_green = self._run_tm_nonzeros_bi("Machines/11x2-Green", 2)
     self.assertEqual(bi_green.approx_str(), "[10↑↑↑ 10^15, 10↑↑↑ 10^16]")
 
-    bi_ack = self._run_tm_nonzeros_bi("1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC", 2, max_loops=21000, max_steps_back=250)
-    self.assertEqual(len(bi_ack.lower.args), 4)
-    self.assertEqual(len(bi_ack.upper.args), 4)
+    bi_ack = self._run_tm_nonzeros_bi("1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC", 2, max_loops=21000)
+    self.assertFalse(bi_ack.is_wide())
+    self.assertGreaterEqual(len(bi_ack.lower.args), 4)
+    self.assertEqual(len(bi_ack.lower.args), len(bi_ack.upper.args))
+    self.assertEqual(bi_ack.lower.args[1:], bi_ack.upper.args[1:])
     self.assertEqual(bi_ack.lower.args[1:3], (0, 1))
-    self.assertEqual(bi_ack.upper.args[1:3], (0, 1))
-    self.assertGreaterEqual(bi_ack.lower.args[3], 1)
-    self.assertEqual(bi_ack.lower.args[3], bi_ack.upper.args[3])
+    self.assertGreaterEqual(bi_ack.lower.args[-1], 1)
     self.assertTrue(bi_ack.lower.args[0] <= 65534 <= bi_ack.upper.args[0])
 
   def test_nat_expr_approx_and_full_str_uses_big_interval(self):
@@ -376,30 +376,50 @@ class TestBigInterval(unittest.TestCase):
     tl = _tower_lower(e, x, 2, BigInterval(100))
     self.assertEqual(tl[0], 0)
 
-  def test_is_wide(self):
-    # Exact and tight intervals are not wide
-    self.assertFalse(BigInterval(42).is_wide())
-    self.assertFalse(BigInterval(Knuth10(33), Knuth10(34)).is_wide())
-    self.assertFalse(BigInterval(Knuth10(0), Knuth10(1)).is_wide())
-    self.assertFalse(BigInterval(Knuth10(3010, 1), Knuth10(3012, 1)).is_wide())
-    self.assertFalse(BigInterval(Knuth10(2161856886993798, 0, 0, 1), Knuth10(3242785330490752, 0, 0, 1)).is_wide())
+  def test_interval_width_levels(self):
+    from Big_Interval import IntervalWidth
 
-    # Grid rollovers are not wide
-    self.assertFalse(BigInterval(Knuth10(Knuth10.MAX_A0 - 1), Knuth10(Knuth10.C, 1)).is_wide())
-    self.assertFalse(BigInterval(Knuth10(5 * 10 ** (Knuth10.C - 1), 1), Knuth10(Knuth10.C, 2)).is_wide())
-    self.assertFalse(BigInterval(Knuth10(10 ** (Knuth10.C - 1), Knuth10.MAX_A), Knuth10(Knuth10.C, 0, 1)).is_wide())
+    # NARROW: exact and tight intervals
+    narrow_cases = [
+      BigInterval(42),
+      BigInterval(Knuth10(33), Knuth10(34)),
+      BigInterval(Knuth10(0), Knuth10(1)),
+      BigInterval(Knuth10(3010, 1), Knuth10(3012, 1)),
+      BigInterval(Knuth10(2161856886993798, 0, 0, 1), Knuth10(3242785330490752, 0, 0, 1)),
+      # Grid rollovers are NARROW
+      BigInterval(Knuth10(Knuth10.MAX_A0 - 1), Knuth10(Knuth10.C, 1)),
+      BigInterval(Knuth10(5 * 10 ** (Knuth10.C - 1), 1), Knuth10(Knuth10.C, 2)),
+      BigInterval(Knuth10(10 ** (Knuth10.C - 1), Knuth10.MAX_A), Knuth10(Knuth10.C, 0, 1)),
+    ]
+    for bi in narrow_cases:
+      with self.subTest(bi=bi, expected="NARROW"):
+        self.assertEqual(bi.width(), IntervalWidth.NARROW)
+        self.assertFalse(bi.is_wide())
 
-    # Zero lower bound with large upper bound is wide
-    self.assertTrue(BigInterval(Knuth10(0), Knuth10(100)).is_wide())
-    self.assertTrue(BigInterval(Knuth10(0), Knuth10(442057658763040, 7)).is_wide())
+    # MEDIUM: top G_k level and iteration count match, but lower levels differ too much
+    medium_cases = [
+      BigInterval(Knuth10(0), Knuth10(100)),
+      BigInterval(Knuth10(10), Knuth10(101)),
+      BigInterval(Knuth10(1000, 1), Knuth10(10001, 1)),
+      BigInterval(Knuth10(1000, 2, 1), Knuth10(50000, 2, 1)),
+      BigInterval(Knuth10(1000, 2, 1), Knuth10(1000, 3, 1)),
+    ]
+    for bi in medium_cases:
+      with self.subTest(bi=bi, expected="MEDIUM"):
+        self.assertEqual(bi.width(), IntervalWidth.MEDIUM)
+        self.assertFalse(bi.is_wide())
 
-    # Different arrow levels / tower heights are wide
-    self.assertTrue(BigInterval(Knuth10(1000, 1), Knuth10(1000, 2)).is_wide())
-    self.assertTrue(BigInterval(Knuth10(2161856886993690, 0, 1, 7), Knuth10(2161856886993945, 0, 1, 0, 1)).is_wide())
-
-    # Large gap in a0 (> 10x) is wide
-    self.assertTrue(BigInterval(Knuth10(1000, 1), Knuth10(10001, 1)).is_wide())
-    self.assertTrue(BigInterval(Knuth10(10), Knuth10(101)).is_wide())
+    # WIDE: top G_k level or its iteration count don't match
+    wide_cases = [
+      BigInterval(Knuth10(0), Knuth10(442057658763040, 7)),
+      BigInterval(Knuth10(1000, 1), Knuth10(1000, 2)),
+      BigInterval(Knuth10(1000, 2, 1), Knuth10(1000, 2, 2)),
+      BigInterval(Knuth10(2161856886993690, 0, 1, 7), Knuth10(2161856886993945, 0, 1, 0, 1)),
+    ]
+    for bi in wide_cases:
+      with self.subTest(bi=bi, expected="WIDE"):
+        self.assertEqual(bi.width(), IntervalWidth.WIDE)
+        self.assertTrue(bi.is_wide())
 
   def test_exp_int_overlapping_exponent_subtraction_tightening(self):
     # Two terms whose exponents have identical BigIntervals at height 2,
@@ -428,6 +448,110 @@ class TestBigInterval(unittest.TestCase):
     self.assertFalse(bi_tm.is_wide())
     self.assertGreater(bi_tm.lower, Knuth10(442057658762000, 7))
     self.assertLessEqual(bi_tm.upper, Knuth10(442057658764000, 7))
+
+  def test_nested_iterated_tower_lower_negative_offset(self):
+    # Regression test for Machines/7x2-a11-Pavel with --exp-zero-exponents-end:
+    # Nested Iterated_Expressions with g_k(x - d) (k >= 2, small d > 0) must still
+    # propagate lower bounds through _tower_lower instead of collapsing to start_val.
+    tm = IO.parse_tm("1RB0RA_1LC1LF_1RD0LB_1RA1LE_1RZ0LC_1RG1LD_0RG0RF")
+    m = Turing_Machine.Backsymbol_Macro_Machine(
+      Turing_Machine.Block_Macro_Machine(tm, 6),
+    )
+    opts = Simulator.create_default_options()
+    opts.prover_level = Proof_System.ProverLevel.ITERATED
+    opts.limited_rules = True
+    opts.zero_exponents_end = True
+    opts.compute_steps = False
+    sim = Simulator.Simulator(m, opts)
+    while sim.total_loops < 30_000 and sim.op_state == Turing_Machine.RUNNING:
+      sim.step(max_loops=30_000)
+
+    span_bi = sim.get_span().to_BigInterval()
+    max_span_bi = sim.get_max_span().to_BigInterval()
+    self.assertFalse(span_bi.is_wide(), f"span_bi unexpectedly wide: {span_bi}")
+    self.assertFalse(max_span_bi.is_wide(), f"max_span_bi unexpectedly wide: {max_span_bi}")
+    self.assertEqual(len(span_bi.lower.args), 9)
+    self.assertEqual(len(span_bi.upper.args), 9)
+    self.assertEqual(len(max_span_bi.lower.args), 9)
+    self.assertEqual(len(max_span_bi.upper.args), 9)
+
+  def test_knuth10_div10_and_apply_gk_edges(self):
+    # div10 across all regimes: small int, a[0] > C, a[0] == C with borrow from a[1] and a[2]
+    self.assertEqual(Knuth10(55).div10(), Knuth10(5))
+    self.assertEqual(Knuth10(Knuth10.C + 5, 1).div10(), Knuth10(Knuth10.C + 4, 1))
+    self.assertEqual(Knuth10(Knuth10.C, 2).div10(), Knuth10(10 ** (Knuth10.C - 1), 1))
+    self.assertEqual(Knuth10(Knuth10.C, 0, 1).div10(), Knuth10(10 ** (Knuth10.C - 1), Knuth10.MAX_A))
+    self.assertEqual(Knuth10(Knuth10.C).div10(), Knuth10(Knuth10.C // 10))
+
+    # apply_gk edge cases: n=0, n=1, n=2, n > 2, MAX_A overflow (lower & upper), len(a) == k+2
+    self.assertEqual(Knuth10(0).apply_gk(2), Knuth10(1))
+    self.assertEqual(Knuth10(1).apply_gk(2), Knuth10(10))
+    self.assertEqual(Knuth10(2).apply_gk(2), Knuth10(10).apply_gk(1))
+    self.assertGreater(Knuth10(5).apply_gk(2), Knuth10(2).apply_gk(2))
+    # MAX_A overflow at level k=2
+    at_max_small = Knuth10(Knuth10.C, 0, Knuth10.MAX_A)
+    self.assertEqual(at_max_small.apply_gk(2, is_upper=True), Knuth10(Knuth10.C + 1, 0, 0, 1))
+    self.assertEqual(at_max_small.apply_gk(2, is_upper=False), Knuth10(10 ** (Knuth10.C - 1), 0, Knuth10.MAX_A))
+    at_max_large = Knuth10(10**10, 0, Knuth10.MAX_A)
+    self.assertEqual(at_max_large.apply_gk(2, is_upper=False), Knuth10(Knuth10.C, 0, 0, 1))
+    # len(a) == k + 2 boundary
+    above_k = Knuth10(Knuth10.C, 0, 0, 1)
+    self.assertEqual(above_k.apply_gk(2, is_upper=False), above_k.safe_upper_bound())
+    # len(a) > k + 2
+    far_above = Knuth10(Knuth10.C, 0, 0, 0, 1)
+    self.assertEqual(far_above.apply_gk(2, is_upper=False), far_above)
+    self.assertEqual(far_above.apply_gk(2, is_upper=True), far_above.safe_upper_bound())
+
+  def test_biginterval_pow_truediv_cmp_repr_edges(self):
+    from Big_Interval import NotComparable
+
+    # __repr__ for exact and interval BigIntervals
+    self.assertIn("BigInterval", repr(BigInterval(42)))
+    self.assertIn("BigInterval", repr(BigInterval(Knuth10(10), Knuth10(20))))
+
+    # __pow__ edge cases: non-BigInterval exponent, base 0/1 with huge exponent, base >= 10,
+    # base >= 2 with tetration exponent, huge base > 10 with huge exponent, float OverflowError path
+    huge_exp = BigInterval(Knuth10(Knuth10.C + 5, 2), Knuth10(Knuth10.C + 5, 2))
+    p1 = BigInterval(1) ** huge_exp
+    self.assertEqual((p1.lower, p1.upper), (Knuth10(1), Knuth10(1)))
+    p0 = BigInterval(0) ** huge_exp
+    self.assertEqual((p0.lower, p0.upper), (Knuth10(0), Knuth10(0)))
+    p2_10 = BigInterval(2) ** 10
+    self.assertEqual((p2_10.lower, p2_10.upper), (Knuth10(1024), Knuth10(1024)))
+    # Base >= 10 with huge exponent
+    p10 = BigInterval(12) ** huge_exp
+    self.assertLessEqual(p10.lower, p10.upper)
+    # Base >= 2 with tetration-level exponent (len(args) >= 3)
+    tet_exp = BigInterval(Knuth10(Knuth10.C, 0, 1), Knuth10(Knuth10.C, 0, 1))
+    p2_tet = BigInterval(2) ** tet_exp
+    self.assertEqual(p2_tet.lower, tet_exp.lower)
+    self.assertLessEqual(p2_tet.lower, p2_tet.upper)
+    # Huge base > 10 with huge exponent (hits mul_upper branch)
+    p_huge = BigInterval(Knuth10(Knuth10.C, 1), Knuth10(Knuth10.C, 1)) ** huge_exp
+    self.assertLessEqual(p_huge.lower, p_huge.upper)
+    # Base = 10^400 (triggers float OverflowError in math.log10(b) inside get_lower/upper_power)
+    huge_b = BigInterval(10**400)
+    p_ovf = huge_b ** BigInterval(10**400)
+    self.assertLessEqual(p_ovf.lower, p_ovf.upper)
+
+    # __truediv__ edge cases: ZeroDivisionError, non-BigInterval divisor, large divisor (> 10), NotImplemented
+    with self.assertRaises(ZeroDivisionError):
+      _ = BigInterval(10) / 0
+    with self.assertRaises(ZeroDivisionError):
+      _ = BigInterval(10) / BigInterval(0, 5)
+    d10 = BigInterval(100) / 10
+    self.assertEqual((d10.lower, d10.upper), (Knuth10(10), Knuth10(10)))
+    d_large = BigInterval(Knuth10(Knuth10.C + 5, 1), Knuth10(Knuth10.C + 5, 1)) / BigInterval(1000)
+    self.assertLessEqual(d_large.lower, d_large.upper)
+    # Dividing by a huge (non-eval) BigInterval returns NotImplemented -> TypeError from `/`
+    with self.assertRaises(TypeError):
+      _ = huge_exp / huge_exp
+
+    # cmp: <, >, and NotComparable (overlapping intervals)
+    self.assertEqual(BigInterval(5).cmp(10), -1)
+    self.assertEqual(BigInterval(10).cmp(5), 1)
+    with self.assertRaises(NotComparable):
+      BigInterval(Knuth10(5), Knuth10(15)).cmp(BigInterval(Knuth10(10), Knuth10(20)))
 
 
 if __name__ == "__main__":

@@ -547,7 +547,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
   def _can_use_in_meta_rule(self, rule) -> bool:
     # Allow parity-guarded Collatz rules (e.g. h -> h - 2) inside meta-rules when
     # --exp-mod-iterated is enabled and prover_level >= OMEGA.
-    if self.exp_mod_iterated and self.iterated_prover_level >= IteratedProverLevel.OMEGA:
+    if self.mod_iterated and self.iterated_prover_level >= IteratedProverLevel.OMEGA:
       if isinstance(rule, (Diff_Rule, Iterated_Rule)):
         return True
     return super()._can_use_in_meta_rule(rule)
@@ -555,7 +555,7 @@ class Iterated_Proof_System(Proof_System.Proof_System):
   def apply_linear_rule(self, rule, start_config):
     # Support parity-guarded Subtract_Func (const > 1) on algebraic expressions of the form
     # (c*k)*var + b (where const divides slope) or known-residue ExpInt/SymbolicFGHExpr.
-    if not (self.exp_mod_iterated and rule.has_collatz_decrease):
+    if not (self.mod_iterated and rule.has_collatz_decrease):
       return super().apply_linear_rule(rule, start_config)
 
     start_state, start_tape, start_loop_num = start_config

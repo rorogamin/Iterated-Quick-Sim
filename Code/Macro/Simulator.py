@@ -14,6 +14,7 @@ import io_pb2
 from Algebraic_Expression import Algebraic_Expression
 import Exp_Int
 from Exp_Int import ExpIntException, ExpIntGaveUp
+import Features
 import Iterated_Expression
 from Iterated_Expression import IteratedExprGaveUp
 from NatExpr import approx_and_full_str, cmp_expr
@@ -46,15 +47,10 @@ def add_option_group(parser: OptionParser, default_prover_level=None):
     action="store_true",
     help="Print full rep counts on tape even for very large reps.",
   )
-  group.add_option(
-    "--no-big-interval",
-    dest="use_big_interval",
-    action="store_false",
-    default=True,
-    help="Don't use BigInterval for printing approximate values (uses approx_str instead).",
-  )
 
   parser.add_option_group(group)
+
+  Features.add_option_group(parser)
 
 
 def create_default_options() -> OptionParser:
@@ -85,11 +81,17 @@ class Simulator:
     # True for normal Simulators. False for those run inside of a Proof_System.
     self.is_base_simulator = is_base_simulator
     if is_base_simulator:
-      Iterated_Expression.ALLOW_MOD_ITERATED = bool(getattr(options, "exp_mod_iterated", False))
+      mod_iterated = None if getattr(options, "_explicit_features", None) else getattr(options, "exp_mod_iterated", None)
+      if mod_iterated is None:
+        mod_iterated = getattr(options, "mod_iterated", False)
+      Iterated_Expression.ALLOW_MOD_ITERATED = bool(mod_iterated)
       Exp_Int.ALLOW_ADD = bool(getattr(options, "expint_add", True))
       Exp_Int.ALLOW_MUL = bool(getattr(options, "expint_mul", True))
     self.compute_steps = options.compute_steps
-    self.use_big_interval = getattr(options, "use_big_interval", True)
+    big_interval = getattr(options, "big_interval", None)
+    if big_interval is None:
+      big_interval = getattr(options, "use_big_interval", True)
+    self.use_big_interval = big_interval
 
     self.state = machine.init_state
     self.dir = machine.init_dir
@@ -163,8 +165,8 @@ class Simulator:
 
   @property
   def total_loops(self) -> int:
-    """Total simulation loops including proof-system simulation loops."""
-    return self.num_loops + (self.prover.num_loops if self.prover else 0)
+    """Total simulation loops including proof-system and macro-table evaluation loops."""
+    return self.num_loops + (self.prover.num_loops if self.prover else 0) + self.machine.total_eval_loops
 
   def loop_run(self, loops, max_loops=None):
     """Loop through the step algorithm until total_loops advances by `loops`."""
@@ -236,14 +238,18 @@ class Simulator:
     # Note: We increment the number of loops early to take care of all the
     # places step() could early-return.
     self.num_loops += 1
+    remaining_loops = None
+    prover_loops_changed = True
     if self.prover:
       allow_log = self._last_step_was_record if self.only_record_configs else True
       self._last_step_was_record = False
+      prev_prover_loops = self.prover.num_loops
       remaining_loops = max(0, max_loops - self.total_loops) if max_loops else None
       # Log the configuration in the prover and apply rule if possible.
       prover_result = self.prover.log_and_apply(
         self.tape, self.state, self.num_loops - 1, remaining_loops=remaining_loops, allow_log=allow_log
       )
+      prover_loops_changed = self.prover.num_loops != prev_prover_loops
 
       # Proof system says that machine will repeat forever
       if prover_result.condition == Proof_System.INF_REPEAT:
@@ -307,8 +313,12 @@ class Simulator:
       for _side, _mod_idx in enumerate(self.tape.consume_motif_mod()):
         if _mod_idx is not None:
           self.min_untouched_prefix[_side] = min(self.min_untouched_prefix[_side], _mod_idx)
-    # Lookup TM transition rule
-    trans = self.machine.get_trans_object(cur_symbol, self.state, self.dir)
+    # Lookup TM transition rule (sharing remaining loop budget with macro-table evaluation)
+    if max_loops and getattr(self, "_share_loop_budget_with_eval", True):
+      loop_budget = remaining_loops if not prover_loops_changed else max(0, max_loops - self.total_loops)
+    else:
+      loop_budget = None
+    trans = self.machine.get_trans_object(cur_symbol, self.state, self.dir, loop_budget=loop_budget)
     self.op_state = trans.condition
     self.op_details = trans.condition_details
     # Apply transition
@@ -412,28 +422,23 @@ class Simulator:
 
   def print_steps(self):
     print()
-    total = int(self.total_loops)
+    total = self.total_loops
     if total == 0:
       print("Loops: 0")
     else:
-      prover_loops = int(self.prover.num_loops) if self.prover else 0
-      base_loops = max(
-        0, total - self.num_macro_moves - self.num_chain_moves - self.num_rule_moves - prover_loops
-      )
       parts = [
-        f"{100 * base_loops / total:.0f}% Base",
+        f"{100 * self.machine.total_eval_loops / total:.0f}% Base",
         f"{100 * self.num_macro_moves / total:.0f}% Macro",
         f"{100 * self.num_chain_moves / total:.0f}% Chain",
       ]
       if self.prover:
-        parts.append(f"{100 * prover_loops / total:.0f}% Prover")
+        parts.append(f"{100 * self.prover.num_loops / total:.0f}% Prover")
         parts.append(f"{100 * self.num_rule_moves / total:.0f}% Rule")
       print(f"Loops: {total:_} ({', '.join(parts)})")
     if self.prover:
       print("Rules proven:", self.prover.num_rules)
       rules_by_level = {
-        level: self.prover.num_rules_by_level[level]
-        for level in sorted(self.prover.num_rules_by_level, reverse=True)
+        level: self.prover.num_rules_by_level[level] for level in sorted(self.prover.num_rules_by_level, reverse=True)
       }
       print("Rules by level:", rules_by_level)
       if self.prover.num_meta_diff_rules:

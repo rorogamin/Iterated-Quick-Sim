@@ -9,6 +9,7 @@ import math
 import optparse
 import sys
 from collections import defaultdict
+from operator import attrgetter
 from optparse import OptionGroup, OptionParser, OptionValueError
 import weakref
 
@@ -144,13 +145,6 @@ def add_option_group(parser, default_prover_level: ProverLevel = DEFAULT_PROVER_
     help="[Deprecated: use --prover-level=2] Allow meta/recursive rules.",
   )
   group.add_option(
-    "--no-limited-rules",
-    dest="limited_rules",
-    action="store_false",
-    default=True,
-    help="Force all rules to be full-tape rules.",
-  )
-  group.add_option(
     "--exp-linear-rules",
     action="callback",
     callback=_deprecated_prover_flag_callback,
@@ -163,45 +157,6 @@ def add_option_group(parser, default_prover_level: ProverLevel = DEFAULT_PROVER_
     callback=_deprecated_prover_flag_callback,
     callback_args=(ProverLevel.ITERATED,),
     help="[Deprecated: use --prover-level=3] Allow using Iterated_Rules in Meta Rules.",
-  )
-  group.add_option(
-    "--no-const-blocks",
-    dest="exp_const_blocks",
-    action="store_false",
-    default=True,
-    help="Disable specializing depleted variable blocks to fixed constants during proofs.",
-  )
-  group.add_option(
-    "--only-record-configs",
-    action="store_true",
-    default=False,
-    help="Only save past configs to prover memory on record-breaking tape expansion steps [Experimental]",
-  )
-  group.add_option(
-    "--exp-zero-exponents",
-    action="store_true",
-    default=False,
-    help="Allow rules to start or end with 0-repetition blocks when safe [Experimental]",
-  )
-  group.add_option(
-    "--exp-mod-iterated",
-    action="store_true",
-    default=False,
-    help="Allow modular arithmetic on Iterated_Expression [Experimental]",
-  )
-  group.add_option(
-    "--no-expint-add",
-    dest="expint_add",
-    action="store_false",
-    default=True,
-    help="Disable adding or subtracting two ExpInts [Experimental]",
-  )
-  group.add_option(
-    "--no-expint-mul",
-    dest="expint_mul",
-    action="store_false",
-    default=True,
-    help="Disable multiplying two ExpInts [Experimental]",
   )
   group.add_option(
     "--debug-reprove",
@@ -226,6 +181,8 @@ def add_option_group(parser, default_prover_level: ProverLevel = DEFAULT_PROVER_
 
 UNPROVEN_PARITY = "Unproven parity"
 CONST_MISMATCH = "Const_Mismatch"
+MULTI_NEG_DIFF = "Multiple negative diffs for expressions"
+COLLATZ_DIFF = "Collatz diff"
 
 
 def _strip_outer_parens(s: str) -> str:
@@ -279,9 +236,10 @@ class Rule:
 
   def _format_rule(self, rule_type: str, start_config: str, transitions: list[tuple[str, str]]) -> str:
     iter_lines = "\n".join(f"  {lhs} -> {rhs}" for lhs, rhs in transitions)
+    level_str = f"{self.level}" if self.depth == self.level else f"{self.level} (depth {self.depth})"
     return (
       f"{rule_type} {self.num}\n"
-      f"Level: {self.level}\n"
+      f"Level: {level_str}\n"
       f"Start Config: {start_config}\n"
       f"Single Iter:\n{iter_lines}\n"
       f"Loops: {self.num_loops}\n"
@@ -300,10 +258,11 @@ class Diff_Rule(Rule):
     num_steps,
     num_loops,
     rule_num,
-    level: int,
-    states_last_seen,
+    depth: int = 1,
+    states_last_seen=None,
     left_dist: int | None = None,
     right_dist: int | None = None,
+    level: int | None = None,
   ):
     # TODO: Use basic lists instead of tapes, we never use the symbols.
     # TODO: Have a variable list and a min list instead of packing both
@@ -318,7 +277,8 @@ class Diff_Rule(Rule):
     self.initial_state = initial_state
     self.num_loops = num_loops
     self.num = rule_num  # Unique identifier.
-    self.level = level
+    self.level = 1 if level is None else int(level)
+    self.depth = depth
     self.states_last_seen = states_last_seen
     if left_dist is not None and right_dist is not None:
       self.make_limited(left_dist, right_dist)
@@ -496,7 +456,7 @@ class Iterated_Rule(Rule):
     num_loops,
     rule_num,
     states_last_seen,
-    level: int,
+    depth: int,
     initial_state=None,
   ):
     assert len(var_list) == len(min_list) == len(func_list)
@@ -517,7 +477,8 @@ class Iterated_Rule(Rule):
         min_list[i] = func.min
     self.min_list = min_list
 
-    self.level = level
+    self.level = max(func.level for func in self.func_list if func is not None)
+    self.depth = depth
     self.num_uses = 0
 
     # Figure out which (if any) exponents are decreasing.
@@ -543,7 +504,7 @@ class Iterated_Rule(Rule):
     num_loops,
     rule_num,
     states_last_seen,
-    level: int,
+    depth: int,
     initial_state=None,
   ):
     func_list = []
@@ -609,7 +570,7 @@ class Iterated_Rule(Rule):
       num_loops,
       rule_num,
       states_last_seen,
-      level,
+      depth,
       initial_state=initial_state,
     ), None
 
@@ -800,49 +761,23 @@ def _slice_tape_head(seq, dist):
   return seq[:-dist]
 
 
-from NatExpr import ConstInt as _CONST_INT_TYPE
-
-
-_SYM_ONE_CACHE: dict = {}
-_SYM_INF_CACHE: dict = {}
-
-
-def _sym_one(sym):
-  res = _SYM_ONE_CACHE.get(sym)
-  if res is None:
-    if len(_SYM_ONE_CACHE) >= 16_384:
-      for _k in list(_SYM_ONE_CACHE)[:4_096]:
-        del _SYM_ONE_CACHE[_k]
-    res = (sym, 1)
-    _SYM_ONE_CACHE[sym] = res
-  return res
-
-
-def _sym_inf(sym):
-  res = _SYM_INF_CACHE.get(sym)
-  if res is None:
-    if len(_SYM_INF_CACHE) >= 16_384:
-      for _k in list(_SYM_INF_CACHE)[:4_096]:
-        del _SYM_INF_CACHE[_k]
-    res = (sym, -1)
-    _SYM_INF_CACHE[sym] = res
-  return res
+_GET_STRIPPED = attrgetter("_stripped")
 
 
 def stripped_info(block):
   """Get an abstraction of a tape block. We try to prove rules between
   configuration which have the same abstraction.
   """
-  n = block._num
-  tn = type(n)
-  if tn is _CONST_INT_TYPE:
-    return _sym_one(block.symbol) if n.val == 1 else block.symbol
-  if tn is int:
-    return _sym_one(block.symbol) if n == 1 else block.symbol
-  if getattr(n, "is_inf", False):
-    return _sym_inf(block.symbol)
-  elif n == 1:
-    return _sym_one(block.symbol)
+  if hasattr(block, "_stripped"):
+    return block._stripped
+  if getattr(block.num, "is_inf", False):
+    return block.symbol, -1
+  # Note: We treat singleton blocks specially. It's quite common to have many singleton blocks
+  # in a rule that do not change. With const-block feature, we could re-discover this automatically.
+  # But it turns out that this has an unexpected positive side-effect as well. It means we never
+  # try to start proving a rule (for decreasing exponents) when that exponent is 1 which would fail.
+  elif block.num == 1:
+    return block.symbol, 1
   else:
     return block.symbol
 
@@ -852,8 +787,8 @@ def strip_config(state, dir, tape):
   return (
     state,
     dir,
-    tuple(map(stripped_info, tape[0])),
-    tuple(map(stripped_info, tape[1])),
+    tuple(map(_GET_STRIPPED, tape[0])),
+    tuple(map(_GET_STRIPPED, tape[1])),
   )
 
 
@@ -948,9 +883,22 @@ class Proof_System:
     # If self.frozen == True, no new rules will be proven.
     self.frozen = False
     self.prover_level = ProverLevel(options.prover_level)
-    self.exp_zero_exponents = getattr(options, "exp_zero_exponents", False)
-    self.exp_mod_iterated = getattr(options, "exp_mod_iterated", False)
-    Iterated_Expression.ALLOW_MOD_ITERATED = bool(self.exp_mod_iterated)
+    # Legacy IQS options (exp_zero_exponents / exp_mod_iterated) take precedence when
+    # present: they predate the split into start/end and must keep their old meaning.
+    _explicit_features = bool(getattr(options, "_explicit_features", None))
+    _legacy_zero = getattr(options, "exp_zero_exponents", None)
+    if _legacy_zero is not None and not _explicit_features:
+      self.zero_exponents_start = bool(_legacy_zero)
+      self.zero_exponents_end = bool(_legacy_zero)
+    else:
+      self.zero_exponents_start = getattr(options, "zero_exponents_start", False)
+      self.zero_exponents_end = getattr(options, "zero_exponents_end", True)
+    _legacy_mod = getattr(options, "exp_mod_iterated", None)
+    if _legacy_mod is not None and not _explicit_features:
+      self.mod_iterated = bool(_legacy_mod)
+    else:
+      self.mod_iterated = getattr(options, "mod_iterated", False)
+    Iterated_Expression.ALLOW_MOD_ITERATED = bool(self.mod_iterated)
     self.expint_add = getattr(options, "expint_add", True)
     self.expint_mul = getattr(options, "expint_mul", True)
     Exp_Int.ALLOW_ADD = bool(self.expint_add)
@@ -976,12 +924,16 @@ class Proof_System:
     # (stripped_config, delta_loop) -> self.num_rules when a rule was proven,
     # to avoid redundant re-proving when no new subrules have been learned.
     self._proven_delta_loops = {}
+    # (stripped_config, delta_loop) -> self.num_rules when proving failed structurally
+    # (e.g. Collatz diff or multiple negative diffs on symbolic expressions), so we
+    # skip re-proving until a new rule is learned.
+    self._structural_fail_delta_loops = {}
 
     # Stats
     self.num_rules = 0
     self.num_duplicate_rules = 0
-    self.num_rules_by_level = defaultdict(int)  # Count of rules proven at each level.
-    self.num_meta_diff_rules = 0  # Backward compat: Diff_Rules at level > 1.
+    self.num_rules_by_level = defaultdict(int)  # Count of rules proven at each power level.
+    self.num_meta_diff_rules = 0  # Diff_Rules with proof depth > 1.
     self.num_linear_rules = 0
     self.num_finite_linear_rules = 0
     # Number of rules with an exponent that decreases by > 1 and thus
@@ -990,9 +942,12 @@ class Proof_System:
     self.num_failed_proofs = 0
     self.num_loops = 0
     self.last_prove_fail_reason = None
-    # Tracks the highest level of any rule applied during the current inner
+    # Tracks structural rule-application failures (MULTI_NEG_DIFF / COLLATZ_DIFF)
+    # inside frozen inner provers so _prove_rule can abort early.
+    self.last_apply_structural_fail = None
+    # Tracks the highest proof depth of any rule applied during the current inner
     # simulation (used only by frozen inner provers in prove_rule).
-    self.max_rule_level_used = 0
+    self.max_rule_depth_used = 0
     self.last_rule_var_info = None
     self._last_applied_rule_num = None
     # TODO: Record how many steps are taken by recursive rules in simulator.
@@ -1004,11 +959,13 @@ class Proof_System:
       print(arg, end=" ")
     print()
 
-  def _print_new_rule(self, rule):
+  def _print_new_rule(self, rule, total_loops=None):
     print()
     print("New Rule:")
     for line in str(rule).splitlines():
       print("  " + line)
+    if total_loops is not None:
+      print(f"  Proven at: {total_loops}")
 
   def print_rules(self, args=None):
     all_rules = {}
@@ -1088,38 +1045,42 @@ class Proof_System:
         # We see enough of a pattern to try and prove a rule.
         delta_loop = loop_num - past_config.last_loop_num
 
-        # Avoid wasted re-proving if an existing rule already applies and either
-        # cannot be wrapped in a meta-rule (e.g. Collatz rule) or was already
-        # proven for this (stripped_config, delta_loop) with no new rules since.
-        already_proven_same = self._proven_delta_loops.get((stripped_config, delta_loop)) == self.num_rules
-        existing = self._matching_rules_for_config(stripped_config)
-        if existing:
-          preferred = existing if already_proven_same else [r for r in existing if not self._can_use_in_meta_rule(r)]
-          if preferred:
-            res = self._apply_rule_list(preferred, full_config)
-            if res and res.condition != NOTHING_TO_DO:
-              return res
-
-        if remaining_loops is not None and delta_loop > remaining_loops:
-          return ProverResult(OVER_LOOPS, delta_loop=delta_loop, remaining_loops=remaining_loops)
-        rule = self.prove_rule(stripped_config, full_config, delta_loop)
-        if not rule:
-          self.num_failed_proofs += 1
+        if self._structural_fail_delta_loops.get((stripped_config, delta_loop)) == self.num_rules:
+          # Already known to fail structurally (e.g. Collatz or multiple negative
+          # diffs on symbolic expressions) with the current rule set.
+          past_config.last_loop_num = loop_num
         else:
-          rule = self.add_rule(rule, stripped_config)
-          if len(self._proven_delta_loops) >= 10_000:
-            for _k in list(self._proven_delta_loops)[:2_500]:
-              del self._proven_delta_loops[_k]
-          self._proven_delta_loops[(stripped_config, delta_loop)] = self.num_rules
+          # Avoid wasted re-proving if an existing rule already applies and either
+          # cannot be wrapped in a meta-rule (e.g. Collatz rule) or was already
+          # proven for this (stripped_config, delta_loop) with no new rules since.
+          already_proven_same = self._proven_delta_loops.get((stripped_config, delta_loop)) == self.num_rules
+          existing = self._matching_rules_for_config(stripped_config)
+          if existing:
+            preferred = existing if already_proven_same else [r for r in existing if not self._can_use_in_meta_rule(r)]
+            if preferred:
+              res = self._apply_rule_list(preferred, full_config)
+              if res and res.condition != NOTHING_TO_DO:
+                return res
 
-          # Try to apply transition
-          is_good, res = self.apply_rule(rule, full_config)
-          if is_good:
-            result, _ = res
-            rule.num_uses += 1
-            self._last_applied_rule_num = rule.num
-            assert isinstance(result, ProverResult), result
-            return result
+          if remaining_loops is not None and delta_loop > remaining_loops:
+            return ProverResult(OVER_LOOPS, delta_loop=delta_loop, remaining_loops=remaining_loops)
+          rule = self.prove_rule(stripped_config, full_config, delta_loop)
+          if not rule:
+            self.num_failed_proofs += 1
+            if self.last_prove_fail_reason in (MULTI_NEG_DIFF, COLLATZ_DIFF):
+              self._structural_fail_delta_loops[(stripped_config, delta_loop)] = self.num_rules
+              past_config.last_loop_num = loop_num
+          else:
+            rule = self.add_rule(rule, stripped_config)
+            self._proven_delta_loops[(stripped_config, delta_loop)] = self.num_rules
+
+            # Try to apply transition
+            is_good, res = self.apply_rule(rule, full_config)
+            if is_good:
+              result, _ = res
+              rule.num_uses += 1
+              assert isinstance(result, ProverResult), result
+              return result
       if (
         len(self.past_configs) > self.options.max_prover_configs
         or self._past_configs_blocks > self._max_prover_blocks
@@ -1137,11 +1098,13 @@ class Proof_System:
   def _apply_rule_list(self, rules, full_config):
     """Try candidate rules in priority order and apply the first one that matches."""
     has_below_min = False
+    structural_fail = None
     for rule in rules:
       is_good, res = self.apply_rule(rule, full_config)
       if is_good:
+        self.last_apply_structural_fail = None
         result, large_delta = res
-        self.max_rule_level_used = max(self.max_rule_level_used, rule.level)
+        self.max_rule_depth_used = max(self.max_rule_depth_used, rule.depth)
         # Optimization: If we apply a rule and we are not trying to perform
         # recursive proofs, clear past configuration memory.
         # Likewise, even normal recursive proofs cannot use every subrule
@@ -1157,9 +1120,13 @@ class Proof_System:
       # TODO: When running inside prove_rule (frozen prover), surface CONST_MISMATCH / UNPROVEN_PARITY
       # back to prove_rule so it can specialize variables using the concrete value (x = 0 or parity)
       # and apply the exact same subrules as concrete simulation.
+      if res in (MULTI_NEG_DIFF, COLLATZ_DIFF) and structural_fail is None:
+        structural_fail = res
       if res not in (UNPROVEN_PARITY, CONST_MISMATCH):
         has_below_min = True
 
+    if structural_fail is not None:
+      self.last_apply_structural_fail = structural_fail
     if has_below_min:
       return ProverResult(NOTHING_TO_DO)
     return None
@@ -1174,7 +1141,7 @@ class Proof_System:
 
   @staticmethod
   def _rule_priority(rule):
-    return (rule.level, rule.num)
+    return (rule.level, rule.depth, rule.num)
 
   def try_apply_a_limited_rule(self, stripped_config, full_config):
     (state, dir, stripped_tape_left, stripped_tape_right) = stripped_config
@@ -1264,7 +1231,7 @@ class Proof_System:
     self.num_rules += 1
     self.num_rules_by_level[rule.level] += 1
     if isinstance(rule, Diff_Rule):
-      if rule.level > 1:
+      if rule.depth > 1:
         self.num_meta_diff_rules += 1
       if rule.has_collatz_decrease:
         self.num_collatz_rules += 1
@@ -1282,6 +1249,7 @@ class Proof_System:
     # information for Collatz rules is not lost.
     saved = self.past_configs[stripped_config]
     self.past_configs.clear()
+    self._structural_fail_delta_loops.clear()
     saved.last_loop_num = None
     self.past_configs[stripped_config] = saved
     self._past_configs_blocks = len(stripped_config[2]) + len(stripped_config[3])
@@ -1336,8 +1304,9 @@ class Proof_System:
       gen_sim.prover = copy.copy(self)
       gen_sim.prover.frozen = True
       gen_sim.prover.past_configs = None
-      gen_sim.prover.max_rule_level_used = 0
+      gen_sim.prover.max_rule_depth_used = 0
       gen_sim.prover.last_rule_var_info = None
+      gen_sim.prover.last_apply_structural_fail = None
       gen_sim.prover.verbose_prefix = gen_sim.verbose_prefix + "  "
 
     # Create a new tape which we will use to simulate general situation.
@@ -1346,10 +1315,12 @@ class Proof_System:
     saw_multi_vars = False
     gen_sim.tape = new_tape.copy()
     # Minimum value reached by Algebraic_Expression exponents containing each variable:
-    # - Without --exp-zero-exponents: min between full steps (kept >= 1 via offset=1).
-    # - With --exp-zero-exponents: sub-transition min (also decremented by 1 on macro
-    #   moves to reflect popping before pushing), allowing exponents to reach >= 0
-    #   unless the block never drops below its initial value and !can_start_at_zero.
+    # - Without --exp-zero-exponents-end: min between full steps (kept >= 1 via offset=1
+    #   when min_val < initial).
+    # - With --exp-zero-exponents-end: sub-transition min (also decremented by 1 on macro
+    #   moves to reflect popping before pushing), allowing decremented exponents to reach 0.
+    # - With --exp-zero-exponents-start: allows starting at 0 (req_min == 0) when the block
+    #   never drops below its initial value and can_start_at_zero is True.
     min_val = {}
     can_start_at_zero = {}  # Whether variable is only ever consumed by chain moves.
     init_var_pos = {}
@@ -1392,20 +1363,21 @@ class Proof_System:
     }
     # Run the simulator
     gen_sim.verbose_print()
+    checked_nums: dict[int, object] = {}
     while gen_sim.num_loops < delta_loop:
       block = gen_sim.tape.get_top_block()
       if gen_sim.min_untouched_prefix is not None:
         for _side, _mod_idx in enumerate(gen_sim.tape.consume_motif_mod()):
           if _mod_idx is not None:
             gen_sim.min_untouched_prefix[_side] = min(gen_sim.min_untouched_prefix[_side], _mod_idx)
-      while ae.min_val(block.num) <= 0:
+      while ae.min_val(block._num) <= 0:
         # This corresponds to a block which looks like (abc)^(n+0).
         # With --exp-const-blocks (enabled by default), try forcing n = 0 by pinning the block
         # as constant from the start and reproving so any resulting block merges happen in sync.
-        block_vars = variables(block.num)
-        if getattr(self.options, "exp_const_blocks", True) and len(block_vars) == 1:
+        block_vars = variables(block._num)
+        if getattr(self.options, "const_blocks", True) and len(block_vars) == 1:
           x = next(iter(block_vars))
-          if x not in capped_vars and _subst_var_zero(block.num, {x: ConstantToExpression(0)}) == 0:
+          if x not in capped_vars and _subst_var_zero(block._num, {x: ConstantToExpression(0)}) == 0:
             if self.verbose:
               self.print_this(
                 f"[PROVER] Reproving with constant block {init_var_pos[x]} ({x} = 0) at loop {gen_sim.num_loops}"
@@ -1424,20 +1396,26 @@ class Proof_System:
           print()
         return None
 
-      prev_top_vars = variables(block.num)
-      prev_top_var = next(iter(prev_top_vars)) if len(prev_top_vars) == 1 else None
-      prev_top_is_ae = prev_top_var is not None and isinstance(block.num, Algebraic_Expression)
-      prev_top_min = _ae_min_for_var(block.num, prev_top_var) if prev_top_is_ae else None
-      # Sub-transition min after popping 1 symbol (before pushing), used for macro moves.
-      prev_top_sub_min = _ae_min_for_var(block.num, prev_top_var, delta=-1) if prev_top_is_ae else None
+      prev_top_num = block._num
       prev_num_rule_moves = gen_sim.num_rule_moves
       prev_num_macro_moves = gen_sim.num_macro_moves
       prev_num_chain_moves = gen_sim.num_chain_moves
 
       # TODO: Specialize variables using concrete values (x = 0 or parity) if a recursive rule inside
       # gen_sim misses with CONST_MISMATCH or UNPROVEN_PARITY, so gen_sim mirrors concrete simulation.
+      if gen_sim.prover:
+        gen_sim.prover.last_apply_structural_fail = None
       gen_sim.step()
       self.num_loops += 1
+
+      if gen_sim.prover and gen_sim.prover.last_apply_structural_fail is not None:
+        self.last_prove_fail_reason = gen_sim.prover.last_apply_structural_fail
+        if self.verbose:
+          print()
+          self.print_this(f"[PROVER FAILURE] {self.last_prove_fail_reason} **")
+          self.print_this(gen_sim.tape.print_with_state(gen_sim.state))
+          print()
+        return None
 
       if gen_sim.op_state is not Turing_Machine.RUNNING:
         self.last_prove_fail_reason = f"Machine stopped running: {gen_sim.op_state}"
@@ -1450,44 +1428,61 @@ class Proof_System:
       if gen_sim.num_rule_moves > prev_num_rule_moves and gen_sim.prover and gen_sim.prover.last_rule_var_info:
         for v, (req_cur_min, is_lim, req_min) in gen_sim.prover.last_rule_var_info.items():
           if v in min_val:
-            if not is_lim and req_min > 0 and req_cur_min - 1 < min_val[v]:
+            if (
+              not is_lim and req_min > 0 and (req_cur_min if self.zero_exponents_end else req_cur_min - 1) < min_val[v]
+            ):
               can_start_at_zero[v] = False
             if req_cur_min < min_val[v]:
               min_val[v] = req_cur_min
         gen_sim.prover.last_rule_var_info = None
       if gen_sim.num_macro_moves > prev_num_macro_moves:
+        prev_top_vars = variables(prev_top_num)
         for v in prev_top_vars:
           can_start_at_zero[v] = False
-        if self.exp_zero_exponents and prev_top_var in min_val and prev_top_sub_min is not None:
-          min_val[prev_top_var] = min(min_val[prev_top_var], prev_top_sub_min)
-      elif gen_sim.num_chain_moves > prev_num_chain_moves and prev_top_var in can_start_at_zero:
-        if prev_top_min is not None and prev_top_min < min_val[prev_top_var]:
-          can_start_at_zero[prev_top_var] = False
+        if self.zero_exponents_end and len(prev_top_vars) == 1:
+          prev_top_var = next(iter(prev_top_vars))
+          if prev_top_var in min_val and isinstance(prev_top_num, Algebraic_Expression):
+            prev_top_sub_min = _ae_min_for_var(prev_top_num, prev_top_var, delta=-1)
+            if prev_top_sub_min < min_val[prev_top_var]:
+              min_val[prev_top_var] = prev_top_sub_min
+      elif gen_sim.num_chain_moves > prev_num_chain_moves:
+        prev_top_vars = variables(prev_top_num)
+        if len(prev_top_vars) == 1:
+          prev_top_var = next(iter(prev_top_vars))
+          if prev_top_var in can_start_at_zero and isinstance(prev_top_num, Algebraic_Expression):
+            prev_top_min = _ae_min_for_var(prev_top_num, prev_top_var)
+            if prev_top_min < min_val[prev_top_var]:
+              can_start_at_zero[prev_top_var] = False
 
-      # Update min_val for each expression.
-      # TODO: We only need to update for the blocks on each side of head.
-      # TODO: Better yet, build these checks into the data type!
+      # Update min_val for each expression (skipping already-checked immutable block counts).
       for dir in range(2):
         for block in gen_sim.tape.tape[dir]:
-          vars = variables(block.num)
+          num = block._num
+          if type(num) is ConstInt or num.is_inf:
+            continue
+          nid = id(num)
+          if nid in checked_nums:
+            continue
+          checked_nums[nid] = num
+          vars = variables(num)
           if len(vars) > 1:
             # Allow simulation to continue; we'll recover at the end if the extra
             # variables come from blocks that end up as constants.
             saw_multi_vars = True
-            cur_min = ae.min_val(block.num)
+            cur_min = ae.min_val(num)
             for x in vars:
               if x in min_val and cur_min < min_val[x]:
                 min_val[x] = cur_min
-          elif len(vars) == 1 and isinstance(block.num, Algebraic_Expression):
-            x = list(vars)[0]
-            cur_min = _ae_min_for_var(block.num, x)
+          elif len(vars) == 1 and isinstance(num, Algebraic_Expression):
+            x = next(iter(vars))
+            cur_min = _ae_min_for_var(num, x)
             if cur_min < min_val[x]:
               min_val[x] = cur_min
 
     # Make sure finishing tape has the same stripped config as original.
     gen_stripped_config = strip_config(gen_sim.state, gen_sim.tape.dir, gen_sim.tape.tape)
     if gen_stripped_config != stripped_config:
-      if getattr(self.options, "exp_const_blocks", True):
+      if getattr(self.options, "const_blocks", True):
         new_const_blocks = set(const_blocks)
         for dir in range(2):
           for block in gen_sim.tape.tape[dir]:
@@ -1541,12 +1536,12 @@ class Proof_System:
           print()
         return None
 
-    # Compute the rule level: 1 + the highest level of any rule used in the proof.
-    # Level 1 = proven from raw simulation; Level N = uses Level N-1 rules in proof.
+    # Compute the rule proof depth: 1 + the highest depth of any rule used in the proof.
+    # Depth 1 = proven from raw simulation; Depth N = uses Depth N-1 rules in proof.
     if self.prover_level >= ProverLevel.EXP:
-      rule_level = gen_sim.prover.max_rule_level_used + 1
+      rule_depth = gen_sim.prover.max_rule_depth_used + 1
     else:
-      rule_level = 1
+      rule_depth = 1
 
     # Compute the number of initial blocks touched on each side of the tape.
     for dir in range(2):
@@ -1602,15 +1597,16 @@ class Proof_System:
         if isinstance(init_block.num, Algebraic_Expression):
           x = init_block.num.variable_restricted()
           if isinstance(min_val[x], float) and math.isinf(min_val[x]):
-            if getattr(self.options, "exp_const_blocks", True) and x in init_var_pos:
+            if getattr(self.options, "const_blocks", True) and x in init_var_pos:
               new_const_blocks.add(init_var_pos[x])
               continue
             self.last_prove_fail_reason = "Unbounded negative min_val"
             return None
           var_list.append(x)
-          allow_zero = self.exp_zero_exponents and (
-            min_val[x] < init_block.num.const or can_start_at_zero.get(x, False)
-          )
+          if min_val[x] < init_block.num.const:
+            allow_zero = self.zero_exponents_end
+          else:
+            allow_zero = self.zero_exponents_start and can_start_at_zero.get(x, False)
           req_min = init_block.num.const - min_val[x] + (0 if allow_zero else 1)
           if req_min > init_block.num.const and x in init_var_pos:
             new_const_blocks.add(init_var_pos[x])
@@ -1622,7 +1618,7 @@ class Proof_System:
           var_list.append(None)
           min_list.append(init_block.num)
 
-      if getattr(self.options, "exp_const_blocks", True) and new_const_blocks != const_blocks:
+      if getattr(self.options, "const_blocks", True) and new_const_blocks != const_blocks:
         if self.verbose:
           self.print_this(f"[PROVER] Reproving with constant blocks {sorted(new_const_blocks)} (min_val reached 0)")
         return self._prove_rule(stripped_config, full_config, delta_loop, const_blocks=new_const_blocks)
@@ -1652,7 +1648,7 @@ class Proof_System:
         gen_sim.num_loops,
         self.num_rules,
         states_last_seen,
-        rule_level,
+        rule_depth,
         initial_state=new_state,
       )
       if not rule:
@@ -1667,7 +1663,7 @@ class Proof_System:
             gen_sim.num_loops * perm_order,
             self.num_rules,
             states_last_seen,
-            rule_level,
+            rule_depth,
             initial_state=new_state,
           )
       if rule:
@@ -1675,7 +1671,10 @@ class Proof_System:
           rule.make_limited(left_dist, right_dist)
 
         if (self.verbose or self.print_new_rules) and _rule_signature(rule) not in self._rule_signatures:
-          self._print_new_rule(rule)
+          total_loops = (
+            new_loop_num + 1 + self.num_loops + self.machine.total_eval_loops if new_loop_num is not None else None
+          )
+          self._print_new_rule(rule, total_loops=total_loops)
 
       if not rule:
         if self.verbose:
@@ -1698,14 +1697,15 @@ class Proof_System:
           if isinstance(init_block.num, Algebraic_Expression):
             x = init_block.num.variable_restricted()
             if isinstance(min_val[x], float) and math.isinf(min_val[x]):
-              if getattr(self.options, "exp_const_blocks", True) and x in init_var_pos:
+              if getattr(self.options, "const_blocks", True) and x in init_var_pos:
                 new_const_blocks.add(init_var_pos[x])
                 continue
               self.last_prove_fail_reason = "Unbounded negative min_val"
               return None
-            allow_zero = self.exp_zero_exponents and (
-              min_val[x] < init_block.num.const or can_start_at_zero.get(x, False)
-            )
+            if min_val[x] < init_block.num.const:
+              allow_zero = self.zero_exponents_end
+            else:
+              allow_zero = self.zero_exponents_start and can_start_at_zero.get(x, False)
             offset = 0 if allow_zero else 1
             if min_val[x] - offset < 0 and x in init_var_pos:
               new_const_blocks.add(init_var_pos[x])
@@ -1714,7 +1714,7 @@ class Proof_System:
             replaces[x] = new_value
           else:
             assert is_const(init_block.num), init_block
-      if getattr(self.options, "exp_const_blocks", True) and new_const_blocks != const_blocks:
+      if getattr(self.options, "const_blocks", True) and new_const_blocks != const_blocks:
         if self.verbose:
           self.print_this(f"[PROVER] Reproving with constant blocks {sorted(new_const_blocks)} (min_val reached 0)")
         return self._prove_rule(stripped_config, full_config, delta_loop, const_blocks=new_const_blocks)
@@ -1744,14 +1744,17 @@ class Proof_System:
         num_steps,
         gen_sim.num_loops,
         self.num_rules,
-        rule_level,
+        rule_depth,
         states_last_seen=states_last_seen,
         left_dist=left_dist if self.options.limited_rules else None,
         right_dist=right_dist if self.options.limited_rules else None,
       )
 
       if (self.verbose or self.print_new_rules) and _rule_signature(rule) not in self._rule_signatures:
-        self._print_new_rule(rule)
+        total_loops = (
+          new_loop_num + 1 + self.num_loops + self.machine.total_eval_loops if new_loop_num is not None else None
+        )
+        self._print_new_rule(rule, total_loops=total_loops)
 
       if self.debug_reprove:
         self._debug_reprove_rule(rule, full_config)
@@ -1943,6 +1946,7 @@ class Proof_System:
     # We keep track because even recursive proofs cannot contain rules
     # with large_deltas.
     large_delta = False
+    structural_fail = None
     for dir in range(2):
       for i, (init_block, diff_block, new_block) in enumerate(
         zip(
@@ -1973,66 +1977,68 @@ class Proof_System:
           if delta_value[x] < 0:
             if delta_value[x] != -1:
               large_delta = True
+            if not is_const(init_value[x]) and delta_value[x] != -1:
+              if self.verbose:
+                self.print_this("++ Collatz diff ++")
+                self.print_this("From: num_reps = (%r // %r)  + 1" % (init_value[x], -delta_value[x]))
+                self.print_this("")
+              if structural_fail is None:
+                structural_fail = COLLATZ_DIFF
+              continue
+            if structural_fail is not None:
+              continue
+            this_reps, this_final = Rule_Func.Subtract_Func(
+              var=x,
+              min=init_block.num.const,
+              const=-delta_value[x],
+            ).max_reps(new_block.num)
             if num_reps is None:
-              if not is_const(init_value[x]) and delta_value[x] != -1:
-                if self.verbose:
-                  self.print_this("++ Collatz diff ++")
-                  self.print_this("From: num_reps = (%r // %r)  + 1" % (init_value[x], -delta_value[x]))
-                  self.print_this("")
-                return False, None
-              else:
-                # First one is safe.
-                # For example, if we have a rule:
-                #   Initial: 0^Inf 2^(d + 1) (0) B> 2^(f + 2) 0^Inf
-                #   Diff:    0^Inf 2^1 (0) B> 2^-1 0^Inf
-                # then:
-                #   0^Inf 2^3  (0)B> 2^(s + 11) 0^Inf
-                # goes to:
-                #   0^Inf 2^(s + 12)  (0)B> 2^2 0^Inf
-                this_reps, this_final = Rule_Func.Subtract_Func(
-                  var=x,
-                  min=init_block.num.const,
-                  const=-delta_value[x],
-                ).max_reps(new_block.num)
+              num_reps = this_reps
+              limit_dir = dir
+              limit_index = i
+              limit_final = this_final
+            elif is_const(this_reps) and is_const(num_reps):
+              if this_reps < num_reps:
                 num_reps = this_reps
                 limit_dir = dir
                 limit_index = i
                 limit_final = this_final
+            elif _try_always_ge(this_reps, num_reps):
+              # Existing num_reps is provably <= this_reps; keep existing limiting block.
+              pass
+            elif _try_always_ge(num_reps, this_reps):
+              # this_reps is provably <= existing num_reps; switch to this limiting block.
+              num_reps = this_reps
+              limit_dir = dir
+              limit_index = i
+              limit_final = this_final
             else:
-              if is_const(init_value[x]) and is_const(num_reps):
-                this_reps, this_final = Rule_Func.Subtract_Func(
-                  var=x,
-                  min=init_block.num.const,
-                  const=-delta_value[x],
-                ).max_reps(new_block.num)
-                if this_reps < num_reps:
-                  num_reps = this_reps
-                  limit_dir = dir
-                  limit_index = i
-                  limit_final = this_final
-              else:
-                # Example Rule:
-                #   Initial: 0^Inf 2^a+1 0^1 1^b+3 B> 0^1 1^c+1 0^Inf
-                #   Diff:    0^Inf 2^-1  0^0 1^+2  B> 0^0 1^-1  0^Inf
-                # Applied to tape:
-                #   0^Inf 2^d+5 0^1 1^3 B> 0^1 1^e+3 0^Inf
-                # We should apply the rule either d+4 or e+2 times depending
-                # on which is smaller. Too complicated, we fail.
-                if self.verbose:
-                  self.print_this("++ Multiple negative diffs for expressions ++")
-                  self.print_this("Config block:", new_block)
-                  self.print_this("Rule initial block:", init_block)
-                  self.print_this("Rule diff block:", diff_block)
-                  self.print_this("Config tape:", new_tape)
-                  self.print_this("Initial tape:", rule.initial_tape)
-                  self.print_this("Rule diff tape:", rule.diff_tape)
-                  self.print_this("")
-                return False, None
+              # Example Rule:
+              #   Initial: 0^Inf 2^a+1 0^1 1^b+3 B> 0^1 1^c+1 0^Inf
+              #   Diff:    0^Inf 2^-1  0^0 1^+2  B> 0^0 1^-1  0^Inf
+              # Applied to tape:
+              #   0^Inf 2^d+5 0^1 1^3 B> 0^1 1^e+3 0^Inf
+              # We should apply the rule either d+4 or e+2 times depending
+              # on which is smaller. Too complicated, we fail.
+              if self.verbose:
+                self.print_this("++ Multiple negative diffs for expressions ++")
+                self.print_this("Config block:", new_block)
+                self.print_this("Rule initial block:", init_block)
+                self.print_this("Rule diff block:", diff_block)
+                self.print_this("Config tape:", new_tape)
+                self.print_this("Initial tape:", rule.initial_tape)
+                self.print_this("Rule diff tape:", rule.diff_tape)
+                self.print_this("")
+              structural_fail = MULTI_NEG_DIFF
+              continue
         elif getattr(init_block.num, "is_inf", False):
           if not getattr(new_block.num, "is_inf", False):
             return False, CONST_MISMATCH
         elif new_block.num != init_block.num or diff_block.num != 0:
           return False, CONST_MISMATCH
+
+    if structural_fail is not None:
+      return False, structural_fail
 
     # If none of the diffs are negative, this will repeat forever.
     if num_reps is None:
@@ -2092,16 +2098,24 @@ class Proof_System:
               in_var = next(iter(in_vars))
               req_min = init_block.num.const
               is_lim = dir == limit_dir and i == limit_index
-              # WARNING: Checking only the input block assumes any decreasing AE block is the
-              # limiting block (multiple decreasing exponents are only allowed for constants).
-              # If multi-decreasing rules are ever allowed with AEs, non-limiting decreasing
-              # blocks must also be checked at the start of their last iteration
-              # (ae.min_val(output) - diff - req_min).
-              self.last_rule_var_info[in_var] = (
-                _ae_min_for_var(return_block.num, in_var, delta=-req_min + (0 if is_lim else 1)),
-                is_lim,
-                req_min,
+              check_expr = return_block.num
+              if not is_lim and is_const(diff_block.num) and diff_block.num < 0:
+                # Non-limiting decreasing block must stay >= req_min at the start of its last iteration.
+                last_start = return_block.num + (num_reps - 1) * diff_block.num
+                if isinstance(last_start, Algebraic_Expression):
+                  check_expr = last_start
+              req_cur_min = _ae_min_for_var(
+                check_expr, in_var, delta=-req_min + (0 if (is_lim or self.zero_exponents_end) else 1)
               )
+              if in_var in self.last_rule_var_info:
+                prev_min, prev_lim, prev_req = self.last_rule_var_info[in_var]
+                self.last_rule_var_info[in_var] = (
+                  min(prev_min, req_cur_min),
+                  prev_lim or is_lim,
+                  max(prev_req, req_min),
+                )
+              else:
+                self.last_rule_var_info[in_var] = (req_cur_min, is_lim, req_min)
           if dir == limit_dir and i == limit_index:
             return_block.num = limit_final
           else:
@@ -2180,7 +2194,7 @@ class Proof_System:
         if not is_const(cur) and func.has_collatz_decrease:
           if self.verbose:
             self.print_this("++ Collatz diff ++")
-          return False, None
+          return False, COLLATZ_DIFF
         this_reps, this_final = func.max_reps(cur)
         if num_reps is None:
           num_reps = this_reps
@@ -2191,13 +2205,19 @@ class Proof_System:
             num_reps = this_reps
             limit_index = i
             limit_final = this_final
+        elif _try_always_ge(this_reps, num_reps):
+          pass
+        elif _try_always_ge(num_reps, this_reps):
+          num_reps = this_reps
+          limit_index = i
+          limit_final = this_final
         else:
           # There are two different decreasing exponents in the rule and at
           # least one is a non-constant expression.
           # We cannot know which one will run out first, so just give up.
           if self.verbose:
             self.print_this("++ Multiple decreasing exponents for expressions ++")
-          return False, None
+          return False, MULTI_NEG_DIFF
 
     if not always_ge(num_reps, 0):
       if __debug__:
@@ -2213,12 +2233,20 @@ class Proof_System:
           in_var = next(iter(in_vars))
           req_min = rule.min_list[i]
           is_lim = i == limit_index
-          # WARNING: See apply_diff_rule — assumes no non-limiting decreasing AE blocks.
-          self.last_rule_var_info[in_var] = (
-            _ae_min_for_var(new_block.num, in_var, delta=-req_min + (0 if is_lim else 1)),
-            is_lim,
-            req_min,
+          check_expr = new_block.num
+          func = rule.func_list[i]
+          if not is_lim and func and func.is_decreasing:
+            last_start = func.apply_rep(new_block.num, num_reps - 1)
+            if isinstance(last_start, Algebraic_Expression):
+              check_expr = last_start
+          req_cur_min = _ae_min_for_var(
+            check_expr, in_var, delta=-req_min + (0 if (is_lim or self.zero_exponents_end) else 1)
           )
+          if in_var in self.last_rule_var_info:
+            prev_min, prev_lim, prev_req = self.last_rule_var_info[in_var]
+            self.last_rule_var_info[in_var] = (min(prev_min, req_cur_min), prev_lim or is_lim, max(prev_req, req_min))
+          else:
+            self.last_rule_var_info[in_var] = (req_cur_min, is_lim, req_min)
       if i == limit_index:
         # Directly set the decreasing exponent that reached minimum to avoid
         # subtracting two giant ExpInts.
@@ -2290,6 +2318,13 @@ def _const_matches(min_val, current_val):
   if getattr(min_val, "is_inf", False):
     return bool(getattr(current_val, "is_inf", False))
   return current_val == min_val
+
+
+def _try_always_ge(a, b):
+  try:
+    return always_ge(a, b)
+  except (Exp_Int.ExpIntException, TypeError, NotImplementedError):
+    return False
 
 
 def _ae_min_for_var(expr, x, delta=0):

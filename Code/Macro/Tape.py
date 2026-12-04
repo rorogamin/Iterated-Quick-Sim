@@ -9,9 +9,17 @@ import sys
 
 sys.path.append("..")
 from Big_Interval import BigInterval
-from Exp_Int import ExpIntGaveUp
+from Exp_Int import ExpIntGaveUp, sum_exp_ints
 from Iterated_Expression import IteratedExprGaveUp
-from NatExpr import NatExpr, InfNat, short_approx_or_full_str, to_BigInterval
+from NatExpr import (
+  _CONST_INT_CACHE,
+  _CONST_INT_CACHE_MAX,
+  ConstInt,
+  InfNat,
+  NatExpr,
+  short_approx_or_full_str,
+  to_BigInterval,
+)
 from Macro.Turing_Machine import block_size
 
 
@@ -217,8 +225,24 @@ def compress_half_tape_motifs(half_tape, min_reps=3, return_mod=False):
   return (res, first_mod) if return_mod else res
 
 
+def _is_parenthesized(s: str) -> bool:
+  if not (s.startswith("(") and s.endswith(")")):
+    return False
+  depth = 0
+  for i, ch in enumerate(s):
+    if ch == "(":
+      depth += 1
+    elif ch == ")":
+      depth -= 1
+      if depth == 0:
+        return i == len(s) - 1
+  return False
+
+
 class Repeated_Symbol:
   """Slice of tape with repetitions."""
+
+  __slots__ = ("symbol", "_num", "_stripped")
 
   def __init__(self, symbol, number_of_repetitions):
     self.symbol = symbol
@@ -230,7 +254,16 @@ class Repeated_Symbol:
 
   @num.setter
   def num(self, number_of_repetitions):
-    self._num = NatExpr.wrap(number_of_repetitions)
+    num = NatExpr.wrap(number_of_repetitions)
+    self._num = num
+    if type(num) is ConstInt:
+      self._stripped = (self.symbol, 1) if num.val == 1 else self.symbol
+    elif num.is_inf:
+      self._stripped = (self.symbol, -1)
+    elif num == 1:
+      self._stripped = (self.symbol, 1)
+    else:
+      self._stripped = self.symbol
 
   def __eq__(self, other):
     return isinstance(other, self.__class__) and other.symbol == self.symbol and other.num == self.num
@@ -246,7 +279,7 @@ class Repeated_Symbol:
       self.num,
       max_chars=0 if full_reps else 100,
     )
-    if num_str.startswith("~"):
+    if (num_str.startswith("~") or " " in num_str) and not _is_parenthesized(num_str):
       num_str = f"({num_str})"
 
     if html_format:
@@ -258,7 +291,11 @@ class Repeated_Symbol:
     return self.to_string(html_format=False, full_reps=False)
 
   def copy(self):
-    return Repeated_Symbol(self.symbol, self.num)
+    new = Repeated_Symbol.__new__(Repeated_Symbol)
+    new.symbol = self.symbol
+    new._num = self._num
+    new._stripped = self._stripped
+    return new
 
 
 def format_state_dir(state, dir, html_format=False):
@@ -301,9 +338,9 @@ class Chain_Tape:
 
   def get_macro_size(self):
     """Get total number of finite macro cells on the tape."""
-    blocks = [block.num for block in self.tape[0][1:]] + [block.num for block in self.tape[1][1:]]
+    blocks = [block._num for block in self.tape[0][1:]] + [block._num for block in self.tape[1][1:]]
     try:
-      return sum(blocks, 0)
+      return sum_exp_ints(blocks)
     except (ExpIntGaveUp, IteratedExprGaveUp):
       try:
         return max(blocks, default=0)
@@ -318,7 +355,7 @@ class Chain_Tape:
 
   def print_with_state(self, state, use_big_interval=None):
     if use_big_interval is None:
-      use_big_interval = getattr(self.options, "use_big_interval", True)
+      use_big_interval = getattr(self.options, "big_interval", True)
     left_tape = " ".join(
       sym.to_string(self.options.html_format, self.options.full_reps, use_big_interval=use_big_interval)
       for sym in self.tape[0]
@@ -449,20 +486,39 @@ class Chain_Tape:
     ## Delete old symbol
     half_tape = self.tape[self.dir]
     top = half_tape[-1]
-    # If not infinity, decrement (delete one symbol)
-    top.num -= 1
-    # If there are none left, remove from the tape
-    if top.num == 0:
-      half_tape.pop()
+    top_num = top._num
+    if type(top_num) is ConstInt:
+      new_val = top_num.val - 1
+      if new_val == 0:
+        half_tape.pop()
+      else:
+        top._num = _CONST_INT_CACHE[new_val] if 0 <= new_val <= _CONST_INT_CACHE_MAX else ConstInt(new_val)
+        top._stripped = (top.symbol, 1) if new_val == 1 else top.symbol
+    else:
+      # If not infinity, decrement (delete one symbol)
+      top.num = top_num - 1
+      # If there are none left, remove from the tape
+      if top._num == 0:
+        half_tape.pop()
     ## Push new symbol
     half_tape = self.tape[not new_dir]
     top = half_tape[-1]
     # If it is identical to the top symbol, combine them.
     if top.symbol == new_symbol:
-      top.num += 1
+      top_num = top._num
+      if type(top_num) is ConstInt:
+        new_val = top_num.val + 1
+        top._num = _CONST_INT_CACHE[new_val] if 0 <= new_val <= _CONST_INT_CACHE_MAX else ConstInt(new_val)
+        top._stripped = (top.symbol, 1) if new_val == 1 else top.symbol
+      else:
+        top.num = top_num + 1
     # Otherwise, just add it separately.
     else:
-      half_tape.append(Repeated_Symbol(new_symbol, 1))
+      block = Repeated_Symbol.__new__(Repeated_Symbol)
+      block.symbol = new_symbol
+      block._num = _CONST_INT_CACHE[1]
+      block._stripped = (new_symbol, 1)
+      half_tape.append(block)
     # Update direction
     self.dir = new_dir
     if getattr(self.options, "motif_rle", False):

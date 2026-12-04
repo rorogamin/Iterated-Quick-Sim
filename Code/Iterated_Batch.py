@@ -94,8 +94,6 @@ def _run_one_tm(tnf: str, cfg: dict[str, Any]) -> dict[str, Any]:
       status = "INF"
     elif sim.op_state == Turing_Machine.EXPRESSION_TOO_COMPLEX:
       status = "COMPLEX"
-    elif sim.op_state == Turing_Machine.OVER_STEPS_IN_MACRO:
-      status = "OVER_MACRO"
     elif sim.op_state == Turing_Machine.OVER_LOOPS:
       status = "OVER_LOOPS"
     else:

@@ -97,7 +97,6 @@ class ProofSystemTest(unittest.TestCase):
     # See: https://github.com/sligocki/busy-beaver/issues/2
     tm = IO.parse_tm("1RB3RB3LB0RB0LA_2LB3RA3RB4RA2LA")
     self.options.prover_level = Proof_System.ProverLevel.EXP
-    self.options.limited_rules = True
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     # Rule should be:
@@ -226,7 +225,7 @@ class ProofSystemTest(unittest.TestCase):
       num_steps,
       num_loops,
       rule_num,
-      level=1,
+      depth=1,
       states_last_seen={},
       left_dist=left_dist,
       right_dist=right_dist,
@@ -295,9 +294,9 @@ class ProofSystemTest(unittest.TestCase):
     self.assertTrue(success)
     result, _ = rest
     self.assertEqual(result.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(str(result.new_tape), "0^inf 1^39 -> 0^20 1^1 2^40 0^inf")
-    # Each application should take 2b+1 (2 * 20 + 1) steps and we apply 29 times.
-    self.assertEqual(result.num_base_steps, 29 * (2 * 20 + 1))
+    self.assertEqual(str(result.new_tape), "0^inf 1^40 -> 0^20 2^40 0^inf")
+    # Each application should take 2b+1 (2 * 20 + 1) steps and we apply 30 times.
+    self.assertEqual(result.num_base_steps, 30 * (2 * 20 + 1))
 
     # Second-level (meta) rule:
     #   0^inf 1^a A> 0^b 2^d
@@ -321,7 +320,7 @@ class ProofSystemTest(unittest.TestCase):
     state_A = Turing_Machine.Simple_Machine_State(0)
     full_config = (state_A, tape, None)
     stripped_config = Proof_System.strip_config(state_A, Turing_Machine.RIGHT, tape.tape)
-    meta_rule = prover.prove_rule(stripped_config, full_config, delta_loop=36)
+    meta_rule = prover.prove_rule(stripped_config, full_config, delta_loop=26)
 
     # Check repr for base Diff_Rule
     r = repr(base_rule)
@@ -330,12 +329,13 @@ class ProofSystemTest(unittest.TestCase):
 
     # Check that rule was proven successfully
     self.assertTrue(meta_rule)
-    self.assertEqual(meta_rule.level, 2)
+    self.assertEqual(meta_rule.level, 1)
+    self.assertEqual(meta_rule.depth, 2)
 
-    # Check repr for level-2 Diff_Rule
+    # Check repr for depth-2 meta Diff_Rule
     r = repr(meta_rule)
     self.assertIn("Diff Rule", r)
-    self.assertIn("Level: 2", r)
+    self.assertIn("Level: 1 (depth 2)", r)
 
     # Test rule on an example:
     #   1^10 A> 0^20 2^40 -> 1^48 A> 0^58 2^2
@@ -358,13 +358,13 @@ class ProofSystemTest(unittest.TestCase):
     self.assertTrue(success)
     result, _ = rest
     self.assertEqual(result.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(str(result.new_tape), "0^inf 1^48 -> 0^58 2^2 0^inf")
+    self.assertEqual(str(result.new_tape), "0^inf 1^50 -> 0^inf")
     # a = 10 + 2k ; b = 20 + 2k
     # Total steps = sum_{k=0}^{N-1} (4ab + 8a + 8b + 12)
     #   = sum_k (4 (10+2k) (20+2k) + 8 (10+2k + 20+2k) + 12)
     #   = 16 sum_k k^2  +  (240+32) sum_k k  +  (800+240+12) sum_k 1
     #   = 8/3 N(N-1)(2N-1) + 136 N(N-1) + 1052 N
-    N = 19
+    N = 20
     self.assertEqual(
       result.num_base_steps,
       N * (N - 1) * (2 * N - 1) * 8 / 3 + 136 * N * (N - 1) + 1052 * N,
@@ -379,11 +379,10 @@ class ProofSystemTest(unittest.TestCase):
     tm = Turing_Machine.Block_Macro_Machine(tm, 2)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
     self.options.compute_steps = False
-    self.options.limited_rules = False
     prover = Proof_System.Proof_System(tm, self.options, "")
 
-    # Diff Rule 1:
-    #   $ <E 11^a 10 00^b 10 $ -> $ <E 11^a+2 10 00^b-1 10 $
+    # Diff Rule 0:
+    #   00^inf <E 11^b 10^1 00^a -> 00^inf <E 11^(b+2) 10^1 00^(a-1)
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
     tape.dir = Turing_Machine.LEFT
@@ -399,112 +398,77 @@ class ProofSystemTest(unittest.TestCase):
     ]
 
     state_E = Turing_Machine.Simple_Machine_State(4)
+    state_B = Turing_Machine.Simple_Machine_State(1)
     full_config = (state_E, tape, None)
     stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
     rule_d1 = prover.prove_rule(stripped_config, full_config, delta_loop=10)
     self.assertIsNotNone(rule_d1)
     self.assertIn("Diff Rule", repr(rule_d1))
     prover.add_rule(rule_d1, stripped_config)
-    self.assertEqual(len(prover.rules), 1)
-    # Test rule on an example
-    #   $ <E 11^20 10 00^32 10 $ -> $ <E 11^20+2*30 10 00^2 10 $
+    self.assertEqual(prover.num_rules, 1)
+    # Test rule on an example: 00^30 depletes to 0, merging 10^1 10^1 -> 10^2
     success, rest = prover.apply_rule(rule_d1, full_config)
     self.assertTrue(success)
     result, _ = rest
     self.assertEqual(result.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(str(result.new_tape), "00^inf <- 11^78 10^1 00^1 10^1 00^inf")
+    self.assertEqual(str(result.new_tape), "00^inf <- 11^80 10^2 00^inf")
 
-    # Diff Rule 2:
-    #   $ <E 11^a 10 00^b 11^c 10 $ -> $ <E 11^a+2 10 00^b-1 11^c 10 $
+    # Linear Rule (Level 2):
+    #   00^inf 11^f B> 11^g -> 00^inf 11^(2f + 3) B> 11^(g - 1)
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
-    tape.dir = Turing_Machine.LEFT
+    tape.dir = Turing_Machine.RIGHT
     tape.tape[0] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
-    ]
-    tape.tape[1] = [
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 40),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 30),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
-    ]
-
-    full_config = (state_E, tape, None)
-    stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
-    rule_d2 = prover.prove_rule(stripped_config, full_config, delta_loop=10)
-    self.assertIsNotNone(rule_d2)
-    prover.add_rule(rule_d2, stripped_config)
-    self.assertEqual(len(prover.rules), 2)
-    # Test rule on an example
-    #   $ <E 11^20 10 00^32 11^40 10 $ -> $ <E 11^20+2*30 10 00^2 11^40 10 $
-    success, rest = prover.apply_rule(rule_d2, full_config)
-    self.assertTrue(success)
-    result, _ = rest
-    self.assertEqual(result.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(str(result.new_tape), "00^inf <- 11^78 10^1 00^1 11^40 10^1 00^inf")
-
-    # Linear Rule:
-    #   $ <E 11^g 10 00 11^f 10 $ -> $ <E 11^2g+6 10 00 11^f-1 10 $
-    tape = Tape.Chain_Tape()
-    tape.init(0, 0, self.options)
-    tape.dir = Turing_Machine.LEFT
-    tape.tape[0] = [
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
     ]
     tape.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 5),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
     ]
 
-    full_config = (state_E, tape, None)
-    stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
-    rule_linear = prover.prove_rule(stripped_config, full_config, delta_loop=28)
+    full_config = (state_B, tape, None)
+    stripped_config = Proof_System.strip_config(state_B, Turing_Machine.RIGHT, tape.tape)
+    rule_linear = prover.prove_rule(stripped_config, full_config, delta_loop=18)
     self.assertIsNotNone(rule_linear)
     self.assertTrue(isinstance(rule_linear, Proof_System.Iterated_Rule))
+    self.assertEqual(rule_linear.level, 2)
     self.assertIn("Iterated Rule", repr(rule_linear))
     self.assertIn("Level:", repr(rule_linear))
     prover.add_rule(rule_linear, stripped_config)
-    self.assertEqual(len(prover.rules), 3)
-    # Test rule on an example:
-    #   $ <E 11^20 10 00 11^5 10 $ -> $ <E 11^{26 2^4 - 6} 10 00 11^1 10 $
+    self.assertEqual(prover.num_rules, 2)
+    # Test rule on an example: f=20, g=5 -> f = 23*2^5 - 3 = 733, g = 0
     success, rest = prover.apply_rule(rule_linear, full_config)
     self.assertTrue(success)
     result, _ = rest
     self.assertEqual(result.condition, Proof_System.APPLY_RULE)
     self.assertEqual(
       str(result.new_tape),
-      "00^inf <- 11^(-6 + 13 * 2^5) 10^1 00^1 11^1 10^1 00^inf",
+      "00^inf 11^(-3 + 23 * 2^5) -> 10^1 00^inf",
     )
 
-    # Meta Rule:
-    #   $ <E 11^h 10 00 11 10 $ -> $ <E 11^(-6 + 5 * 2^(2 h + 8)) 10 00 11 10 $
+    # Meta Rule (Level 3, infinite):
+    #   00^inf 11^i B> 10^1 00^inf -> 00^inf 11^(-3 + 5 * 2^i) B> 10^1 00^inf
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
-    tape.dir = Turing_Machine.LEFT
+    tape.dir = Turing_Machine.RIGHT
     tape.tape[0] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
+      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 10),
     ]
     tape.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 10),
     ]
 
-    full_config = (state_E, tape, None)
-    stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
-    rule_meta = prover.prove_rule(stripped_config, full_config, delta_loop=68)
+    full_config = (state_B, tape, None)
+    stripped_config = Proof_System.strip_config(state_B, Turing_Machine.RIGHT, tape.tape)
+    rule_meta = prover.prove_rule(stripped_config, full_config, delta_loop=12)
     # Check that rule was proven successfully
     self.assertIsNotNone(rule_meta)
     self.assertTrue(isinstance(rule_meta, Proof_System.Iterated_Rule))
+    self.assertEqual(rule_meta.level, 3)
     self.assertTrue(rule_meta.infinite)
     self.assertIn("Iterated Rule", repr(rule_meta))
     self.assertIn("Level:", repr(rule_meta))
@@ -521,13 +485,12 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB1RA_0LC1RF_1LE1LD_0LB1LC_0RA---_0RD0LF")
     tm = Turing_Machine.Block_Macro_Machine(tm, 2)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.compute_steps = True
-    self.options.limited_rules = False
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     state_E = Turing_Machine.Simple_Machine_State(4)
+    state_B = Turing_Machine.Simple_Machine_State(1)
 
-    # Prove Diff Rule 1
+    # Prove Diff Rule 0
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
     tape.dir = Turing_Machine.LEFT
@@ -545,41 +508,22 @@ class ProofSystemTest(unittest.TestCase):
     self.assertIsNotNone(rule_d1)
     prover.add_rule(rule_d1, stripped_config)
 
-    # Prove Diff Rule 2
+    # Prove Linear Rule: 00^inf 11^f B> 11^g
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
-    tape.dir = Turing_Machine.LEFT
-    tape.tape[0] = [Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat())]
-    tape.tape[1] = [
+    tape.dir = Turing_Machine.RIGHT
+    tape.tape[0] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 40),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 30),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
     ]
-    full_config = (state_E, tape, None)
-    stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
-    rule_d2 = prover.prove_rule(stripped_config, full_config, delta_loop=10)
-    self.assertIsNotNone(rule_d2)
-    prover.add_rule(rule_d2, stripped_config)
-
-    # Prove Linear Rule
-    tape = Tape.Chain_Tape()
-    tape.init(0, 0, self.options)
-    tape.dir = Turing_Machine.LEFT
-    tape.tape[0] = [Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat())]
     tape.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 5),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
     ]
-    full_config = (state_E, tape, None)
-    stripped_config = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape.tape)
-    rule_linear = prover.prove_rule(stripped_config, full_config, delta_loop=28)
+    full_config = (state_B, tape, None)
+    stripped_config = Proof_System.strip_config(state_B, Turing_Machine.RIGHT, tape.tape)
+    rule_linear = prover.prove_rule(stripped_config, full_config, delta_loop=18)
     self.assertIsNotNone(rule_linear)
     self.assertIsInstance(rule_linear, Proof_System.Iterated_Rule)
     self.assertFalse(rule_linear.infinite)
@@ -587,26 +531,26 @@ class ProofSystemTest(unittest.TestCase):
     # Test prover_level < ITERATED path in apply_linear_rule.
     prover3 = Proof_System.Proof_System(tm, self.options, "")
     prover3.prover_level = Proof_System.ProverLevel.EXP
-    success_nml, rest_nml = prover3.apply_linear_rule(rule_linear, full_config)
+    success_nml, rest_nml = prover3.apply_rule(rule_linear, full_config)
     self.assertTrue(success_nml)
     result_nml, _ = rest_nml
     self.assertEqual(result_nml.condition, Proof_System.APPLY_RULE)
 
-    # Test below-min config in apply_linear_rule.
+    # Test below-min config in apply_linear_rule (g=0 < min=1).
     bad_tape = Tape.Chain_Tape()
     bad_tape.init(0, 0, self.options)
-    bad_tape.dir = Turing_Machine.LEFT
-    bad_tape.tape[0] = [Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat())]
+    bad_tape.dir = Turing_Machine.RIGHT
+    bad_tape.tape[0] = [
+      Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
+      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
+    ]
     bad_tape.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 1),  # f=1, likely below min
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
+      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 0),
     ]
-    bad_config = (state_E, bad_tape, None)
-    success_bad, _ = prover.apply_linear_rule(rule_linear, bad_config)
+    bad_config = (state_B, bad_tape, None)
+    success_bad, _ = prover.apply_rule(rule_linear, bad_config)
     self.assertFalse(success_bad)
 
   def test_print_rules_mode(self):
@@ -620,7 +564,6 @@ class ProofSystemTest(unittest.TestCase):
 
     tm = IO.parse_tm("1RB------_0RB0LC1LD_0LC1RA---_1LD0LE---_1RA0LE---")
     self.options.print_rules = True
-    self.options.verbose_prover = False
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     tape = Tape.Chain_Tape()
@@ -634,7 +577,7 @@ class ProofSystemTest(unittest.TestCase):
       Tape.Repeated_Symbol(0, 20),
     ]
     state_A = Turing_Machine.Simple_Machine_State(0)
-    base_config = (state_A, tape, None)
+    base_config = (state_A, tape, 42)
     base_stripped = Proof_System.strip_config(state_A, Turing_Machine.RIGHT, tape.tape)
 
     buf = io.StringIO()
@@ -653,6 +596,8 @@ class ProofSystemTest(unittest.TestCase):
     self.assertIn(" ≥ ", output)
     self.assertIn("  Loops: ", output)
     self.assertIn("  Steps: ", output)
+    expected_total_loops = 42 + 1 + prover.num_loops + tm.total_eval_loops
+    self.assertIn(f"  Proven at: {expected_total_loops}\n", output)
     self.assertNotIn("  Steps: (", output)
     self.assertNotIn("** Testing new rule **", output)
     self.assertNotIn("++ Applying Rule ++", output)
@@ -724,7 +669,7 @@ class ProofSystemTest(unittest.TestCase):
     meta_stripped = Proof_System.strip_config(state_A, Turing_Machine.RIGHT, tape2.tape)
 
     with contextlib.redirect_stdout(dev_null):
-      meta_rule = prover.prove_rule(meta_stripped, meta_config, delta_loop=36)
+      meta_rule = prover.prove_rule(meta_stripped, meta_config, delta_loop=26)
     self.assertIsNotNone(meta_rule)
     prover.add_rule(meta_rule, meta_stripped)
 
@@ -819,7 +764,9 @@ class ProofSystemTest(unittest.TestCase):
     )
 
     x_expr = Algebraic_Expression.Expression_from_string("(x+5)")
-    symbolic_exp = exp_int(3, x_expr)
+    symbolic_exp = exp_int(3, x_expr)  # >= 3^5 = 243 >= 5
+
+    # Case 1: Const limiting block first, provably larger symbolic ExpInt second -> succeeds.
     cur_tape = Tape.Chain_Tape()
     cur_tape.init(0, 0, self.options)
     cur_tape.dir = Turing_Machine.RIGHT
@@ -829,13 +776,146 @@ class ProofSystemTest(unittest.TestCase):
       Tape.Repeated_Symbol(1, 5),
       Tape.Repeated_Symbol(2, symbolic_exp),
     ]
-    success, _ = prover.apply_rule(rule, (state_A, cur_tape, None))
-    self.assertFalse(success)
+    success, res = prover.apply_rule(rule, (state_A, cur_tape, None))
+    self.assertTrue(success)
+    new_tape = res[0].new_tape
+    # Block 1 depleted to 0 (removed); Block 2 reduced by 5.
+    self.assertEqual(len(new_tape.tape[1]), 2)
+    self.assertEqual(new_tape.tape[1][1].symbol, 2)
+    self.assertTrue(Proof_System._nums_equal(new_tape.tape[1][1].num, symbolic_exp - 5))
+
+    # Case 2: Provably larger symbolic ExpInt first, const limiting block second -> succeeds.
+    cur_tape_rev = Tape.Chain_Tape()
+    cur_tape_rev.init(0, 0, self.options)
+    cur_tape_rev.dir = Turing_Machine.RIGHT
+    cur_tape_rev.tape[0] = [Tape.Repeated_Symbol(0, InfNat())]
+    cur_tape_rev.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(1, symbolic_exp),
+      Tape.Repeated_Symbol(2, 5),
+    ]
+    success_rev, res_rev = prover.apply_rule(rule, (state_A, cur_tape_rev, None))
+    self.assertTrue(success_rev)
+    new_tape_rev = res_rev[0].new_tape
+    self.assertEqual(len(new_tape_rev.tape[1]), 2)
+    self.assertEqual(new_tape_rev.tape[1][1].symbol, 1)
+    self.assertTrue(Proof_System._nums_equal(new_tape_rev.tape[1][1].num, symbolic_exp - 5))
+
+    # Case 3: Incomparable symbolic ExpInt (3^(x+1) has min 3 < 5, unbounded above) -> fails.
+    small_symbolic_exp = exp_int(3, Algebraic_Expression.Expression_from_string("(x+1)"))
+    cur_tape_incomp = Tape.Chain_Tape()
+    cur_tape_incomp.init(0, 0, self.options)
+    cur_tape_incomp.dir = Turing_Machine.RIGHT
+    cur_tape_incomp.tape[0] = [Tape.Repeated_Symbol(0, InfNat())]
+    cur_tape_incomp.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(1, 5),
+      Tape.Repeated_Symbol(2, small_symbolic_exp),
+    ]
+    success_incomp, _ = prover.apply_rule(rule, (state_A, cur_tape_incomp, None))
+    self.assertFalse(success_incomp)
+
+    # Case 4: Non-limiting decreasing Algebraic_Expression records last_start in last_rule_var_info.
+    ae_x = Algebraic_Expression.Expression_from_string("(x+6)")
+    x_var = ae_x.variable_restricted()
+    cur_tape_ae = Tape.Chain_Tape()
+    cur_tape_ae.init(0, 0, self.options)
+    cur_tape_ae.dir = Turing_Machine.RIGHT
+    cur_tape_ae.tape[0] = [Tape.Repeated_Symbol(0, InfNat())]
+    cur_tape_ae.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(1, 3),
+      Tape.Repeated_Symbol(2, ae_x),
+    ]
+    success_ae, _ = prover.apply_rule(rule, (state_A, cur_tape_ae, None))
+    self.assertTrue(success_ae)
+    # Start of last (3rd) iteration has x+4; min required is 1, so req_cur_min = 4 - 1 = 3.
+    self.assertIn(x_var, prover.last_rule_var_info)
+    req_cur_min, is_lim, req_min = prover.last_rule_var_info[x_var]
+    self.assertEqual(req_cur_min, 3)
+    self.assertFalse(is_lim)
+    self.assertEqual(req_min, 1)
+
+  def test_apply_linear_rule_multiple_decreasing_always_ge(self):
+    """Test apply_linear_rule with multiple decreasing exponents where one is provably >= the other."""
+    from Exp_Int import exp_int
+    from Macro import Rule_Func
+
+    tm = IO.parse_tm("1RB1RA_0LC1RF_1LE1LD_0LB1LC_0RA---_0RD0LF")
+    prover = Proof_System.Proof_System(tm, self.options, "")
+    state_A = Turing_Machine.Simple_Machine_State(0)
+
+    a_var = Algebraic_Expression.Variable()
+    b_var = Algebraic_Expression.Variable()
+    var_list = [None, None, a_var, b_var]
+    min_list = [InfNat(), InfNat(), 1, 1]
+    func_list = [
+      None,
+      None,
+      Rule_Func.Subtract_Func(var=a_var, min=1, const=1),
+      Rule_Func.Subtract_Func(var=b_var, min=1, const=1),
+    ]
+
+    def make_tape(n1, n2):
+      t = Tape.Chain_Tape()
+      t.init(0, 0, self.options)
+      t.dir = Turing_Machine.RIGHT
+      t.tape[0] = [Tape.Repeated_Symbol(0, InfNat())]
+      t.tape[1] = [
+        Tape.Repeated_Symbol(0, InfNat()),
+        Tape.Repeated_Symbol(1, n1),
+        Tape.Repeated_Symbol(2, n2),
+      ]
+      return t
+
+    iter_rule = Proof_System.Iterated_Rule(
+      var_list=var_list,
+      min_list=min_list,
+      func_list=func_list,
+      result_tape=make_tape(1, 1),
+      num_steps=None,
+      num_loops=5,
+      rule_num=1,
+      states_last_seen={},
+      depth=2,
+      initial_state=state_A,
+    )
+
+    symbolic_exp = exp_int(3, Algebraic_Expression.Expression_from_string("(x+5)"))
+    small_symbolic_exp = exp_int(3, Algebraic_Expression.Expression_from_string("(x+1)"))
+
+    # Provably larger symbolic ExpInt first, const second -> succeeds.
+    ok, res = prover.apply_rule(iter_rule, (state_A, make_tape(symbolic_exp, 5), None))
+    self.assertTrue(ok)
+    self.assertTrue(Proof_System._nums_equal(res[0].new_tape.tape[1][1].num, symbolic_exp - 5))
+
+    # Const first, provably larger symbolic ExpInt second -> succeeds.
+    ok2, res2 = prover.apply_rule(iter_rule, (state_A, make_tape(5, symbolic_exp), None))
+    self.assertTrue(ok2)
+    self.assertTrue(Proof_System._nums_equal(res2[0].new_tape.tape[1][1].num, symbolic_exp - 5))
+
+    # Incomparable -> fails.
+    ok3, _ = prover.apply_rule(iter_rule, (state_A, make_tape(5, small_symbolic_exp), None))
+    self.assertFalse(ok3)
+
+  def test_7x2_a19_block2_proves_past_level4(self):
+    """Regression test: Machines/7x2-a19 -n2 applies multi-decreasing Diff Rule via always_ge and proves Level >= 6."""
+    import copy
+
+    tm = IO.parse_tm("1RB0RG_1RC1RB_0RD1RZ_0LE0LD_0LF1LE_1RA1LF_1LC0RB")
+    macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 2))
+    options = copy.copy(self.options)
+    options.prover_level = Proof_System.ProverLevel.ITERATED
+    options.compute_steps = False
+    options.debug_reprove = True
+    sim = Simulator.Simulator(macro_tm, options)
+    sim.loop_run(10_000)
+    self.assertEqual(sim.prover.num_failed_proofs, 0)
+    self.assertGreaterEqual(max(sim.prover.num_rules_by_level), 6)
 
   def test_limited_rules_zero_dist_slicing(self):
     """Test that Limited_Diff_Rule with left_dist=0 or right_dist=0 slices and restores the tape properly."""
     tm = IO.parse_tm("1RB1RA_0LC1RF_1LE1LD_0LB1LC_0RA---_0RD0LF")
-    self.options.limited_rules = True
     prover = Proof_System.Proof_System(tm, self.options, "")
     state_A = Turing_Machine.Simple_Machine_State(0)
 
@@ -866,7 +946,7 @@ class ProofSystemTest(unittest.TestCase):
       num_steps=Algebraic_Expression.ConstantToExpression(3),
       num_loops=2,
       rule_num=0,
-      level=1,
+      depth=1,
       states_last_seen={},
       left_dist=0,
       right_dist=2,
@@ -918,14 +998,14 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB1RA_0LC1RF_1LE1LD_0LB1LC_0RA---_0RD0LF")
     tm = Turing_Machine.Block_Macro_Machine(tm, 2)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
     self.options.compute_steps = False
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     state_E = Turing_Machine.Simple_Machine_State(4)
+    state_B = Turing_Machine.Simple_Machine_State(1)
 
     # Prove Level 1 limited Diff_Rule:
-    #   $ <E 11^a 10 00^b 10 $ -> $ <E 11^a+2 10 00^b-1 10 $
+    #   00^inf <E 11^b 10^1 00^a -> 00^inf <E 11^(b+2) 10^1 00^(a-1)
     tape = Tape.Chain_Tape()
     tape.init(0, 0, self.options)
     tape.dir = Turing_Machine.LEFT
@@ -949,25 +1029,25 @@ class ProofSystemTest(unittest.TestCase):
     # Prove Level 2 limited Iterated_Rule (which uses rule_d1 even when extra blocks are on the right!):
     tape_lin = Tape.Chain_Tape()
     tape_lin.init(0, 0, self.options)
-    tape_lin.dir = Turing_Machine.LEFT
-    tape_lin.tape[0] = [Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat())]
+    tape_lin.dir = Turing_Machine.RIGHT
+    tape_lin.tape[0] = [
+      Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
+      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
+    ]
     tape_lin.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 5),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
     ]
-    full_config_lin = (state_E, tape_lin, 100)
-    stripped_config_lin = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape_lin.tape)
-    rule_linear = prover.prove_rule(stripped_config_lin, full_config_lin, delta_loop=28)
+    full_config_lin = (state_B, tape_lin, 100)
+    stripped_config_lin = Proof_System.strip_config(state_B, Turing_Machine.RIGHT, tape_lin.tape)
+    rule_linear = prover.prove_rule(stripped_config_lin, full_config_lin, delta_loop=18)
     self.assertIsNotNone(rule_linear)
     self.assertIsInstance(rule_linear, Proof_System.Iterated_Rule)
     self.assertEqual(rule_linear.level, 2)
     self.assertTrue(rule_linear.is_limited)
-    self.assertEqual(rule_linear.left_dist, 1)
-    self.assertEqual(rule_linear.right_dist, 4)
+    self.assertEqual(rule_linear.left_dist, 2)
+    self.assertEqual(rule_linear.right_dist, 1)
     self.assertIn("Iterated Rule", repr(rule_linear))
     prover.add_rule(rule_linear, stripped_config_lin)
 
@@ -975,26 +1055,26 @@ class ProofSystemTest(unittest.TestCase):
     # even on a tape with extra untouched blocks on the right!
     tape_lin_extra = Tape.Chain_Tape()
     tape_lin_extra.init(0, 0, self.options)
-    tape_lin_extra.dir = Turing_Machine.LEFT
-    tape_lin_extra.tape[0] = [Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat())]
+    tape_lin_extra.dir = Turing_Machine.RIGHT
+    tape_lin_extra.tape[0] = [
+      Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
+      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
+    ]
     tape_lin_extra.tape[1] = [
       Tape.Repeated_Symbol(Block_Symbol((0, 0)), InfNat()),
       Tape.Repeated_Symbol(Block_Symbol((0, 1)), 42),
       Tape.Repeated_Symbol(Block_Symbol((1, 0)), 7),
       Tape.Repeated_Symbol(Block_Symbol((1, 1)), 5),
-      Tape.Repeated_Symbol(Block_Symbol((0, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 0)), 1),
-      Tape.Repeated_Symbol(Block_Symbol((1, 1)), 20),
     ]
-    stripped_lin_extra = Proof_System.strip_config(state_E, Turing_Machine.LEFT, tape_lin_extra.tape)
-    res = prover.try_apply_a_rule(stripped_lin_extra, (state_E, tape_lin_extra, 200))
+    stripped_lin_extra = Proof_System.strip_config(state_B, Turing_Machine.RIGHT, tape_lin_extra.tape)
+    res = prover.try_apply_a_rule(stripped_lin_extra, (state_B, tape_lin_extra, 200))
     self.assertIsNotNone(res)
     self.assertEqual(res.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(res.left_dist, 1)
-    self.assertEqual(res.right_dist, 4)
+    self.assertEqual(res.left_dist, 2)
+    self.assertEqual(res.right_dist, 1)
     self.assertEqual(
       str(res.new_tape),
-      "00^inf <- 11^(-6 + 13 * 2^5) 10^1 00^1 11^1 10^7 01^42 00^inf",
+      "00^inf 11^(-3 + 23 * 2^5) -> 10^7 01^42 00^inf",
     )
 
     # Verify that print_rules outputs both limited rules cleanly.
@@ -1012,7 +1092,6 @@ class ProofSystemTest(unittest.TestCase):
     """
     tm = IO.parse_tm("1RB------_0RB0LC1LD_0LC1RA---_1LD0LE---_1RA0LE---")
     self.options.prover_level = Proof_System.ProverLevel.EXP
-    self.options.limited_rules = True
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     state_A = Turing_Machine.Simple_Machine_State(0)
@@ -1062,12 +1141,14 @@ class ProofSystemTest(unittest.TestCase):
     ]
     full_config2 = (state_A, tape2, 10)
     stripped_config2 = Proof_System.strip_config(state_A, Turing_Machine.RIGHT, tape2.tape)
-    meta_rule = prover.prove_rule(stripped_config2, full_config2, delta_loop=36)
+    meta_rule = prover.prove_rule(stripped_config2, full_config2, delta_loop=26)
     self.assertIsNotNone(meta_rule)
-    self.assertEqual(meta_rule.level, 2)
+    self.assertEqual(meta_rule.level, 1)
+    self.assertEqual(meta_rule.depth, 2)
     self.assertEqual(meta_rule.left_dist, 2)
     self.assertEqual(meta_rule.right_dist, 2)
     prover.add_rule(meta_rule, stripped_config2)
+    self.assertEqual(prover.num_meta_diff_rules, 1)
 
     # Apply the Level 2 Limited_Diff_Rule to a tape with completely different right-hand outer blocks!
     tape3 = Tape.Chain_Tape()
@@ -1088,7 +1169,7 @@ class ProofSystemTest(unittest.TestCase):
     res3 = prover.try_apply_a_rule(stripped_config3, (state_A, tape3, 20))
     self.assertIsNotNone(res3)
     self.assertEqual(res3.condition, Proof_System.APPLY_RULE)
-    self.assertEqual(str(res3.new_tape), "0^inf 1^48 -> 0^58 2^2 1^77 2^99 0^inf")
+    self.assertEqual(str(res3.new_tape), "0^inf 1^50 -> 0^60 1^77 2^99 0^inf")
 
   def test_10x2_green_limited_rules_no_rule_inflation(self):
     """Test that 10x2-Green with limited_rules=True proves only 1 rule per level (3 total)
@@ -1097,7 +1178,6 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1LB1RZ_0LC1LC_0LD0LC_1LE1RA_0LF0LE_1LG1RD_0LH0LG_1LI1RF_0LJ0LI_1RJ1RH")
     tm = Turing_Machine.Block_Macro_Machine(tm, 2)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
     self.options.compute_steps = False
 
     sim = Simulator.Simulator(tm, self.options)
@@ -1115,7 +1195,6 @@ class ProofSystemTest(unittest.TestCase):
     """
     tm = IO.parse_tm("1RB3RB3LB0RB0LA_2LB3RA3RB4RA2LA")
     self.options.prover_level = Proof_System.ProverLevel.EXP
-    self.options.limited_rules = True
     prover = Proof_System.Proof_System(tm, self.options, "")
 
     state_A = Turing_Machine.Simple_Machine_State(0)
@@ -1140,7 +1219,7 @@ class ProofSystemTest(unittest.TestCase):
     diff_tape3.tape[0] = [Tape.Repeated_Symbol(1, 3)]
     diff_tape3.tape[1] = [Tape.Repeated_Symbol(2, -3)]
 
-    # Rule 1: Level 1, rule_num 1
+    # Rule 1: Depth 1, rule_num 1
     init_tape = tape.copy()
     init_tape.tape[0] = [Tape.Repeated_Symbol(1, Algebraic_Expression.Expression_from_string("(a+1)"))]
     init_tape.tape[1] = [Tape.Repeated_Symbol(2, Algebraic_Expression.Expression_from_string("(b+1)"))]
@@ -1151,12 +1230,12 @@ class ProofSystemTest(unittest.TestCase):
       num_steps=1,
       num_loops=1,
       rule_num=1,
-      level=1,
+      depth=1,
       states_last_seen={},
       left_dist=1,
       right_dist=1,
     )
-    # Rule 2: Level 1, rule_num 2 (later proven)
+    # Rule 2: Depth 1, rule_num 2 (later proven)
     r2 = Proof_System.Diff_Rule(
       init_tape.copy(),
       diff_tape2,
@@ -1164,12 +1243,12 @@ class ProofSystemTest(unittest.TestCase):
       num_steps=2,
       num_loops=2,
       rule_num=2,
-      level=1,
+      depth=1,
       states_last_seen={},
       left_dist=1,
       right_dist=1,
     )
-    # Rule 3: Level 2, rule_num 0 (lower rule_num, but higher level)
+    # Rule 3: Depth 2, rule_num 0 (lower rule_num, but higher depth)
     r3 = Proof_System.Diff_Rule(
       init_tape.copy(),
       diff_tape3,
@@ -1177,7 +1256,7 @@ class ProofSystemTest(unittest.TestCase):
       num_steps=3,
       num_loops=3,
       rule_num=0,
-      level=2,
+      depth=2,
       states_last_seen={},
       left_dist=1,
       right_dist=1,
@@ -1209,7 +1288,7 @@ class ProofSystemTest(unittest.TestCase):
     for limited_rules in (False, True):
       with self.subTest(limited_rules=limited_rules):
         self.options.limited_rules = limited_rules
-        self.options.exp_const_blocks = False
+        self.options.const_blocks = False
         prover = Proof_System.Proof_System(tm, self.options, "")
 
         tape2 = Tape.Chain_Tape()
@@ -1262,7 +1341,7 @@ class ProofSystemTest(unittest.TestCase):
           Algebraic_Expression.ConstantToExpression(7),
           num_loops=7,
           rule_num=1,
-          level=1,
+          depth=1,
           states_last_seen={},
           left_dist=rule_const2.left_dist if limited_rules else None,
           right_dist=rule_const2.right_dist if limited_rules else None,
@@ -1273,8 +1352,10 @@ class ProofSystemTest(unittest.TestCase):
 
         res2 = prover.try_apply_a_rule(stripped_config, (state_A, tape2.copy(), 20))
         self.assertEqual(res2.condition, Proof_System.APPLY_RULE)
-        self.assertEqual(res2.new_tape.tape[0][1].num, 1)
-        self.assertEqual(res2.new_tape.tape[0][2].num, 2)
+        # 2^5 depletes to 0 under default exp_zero_exponents_end=True, leaving [0^inf, 1^2].
+        self.assertEqual(len(res2.new_tape.tape[0]), 2)
+        self.assertEqual(res2.new_tape.tape[0][1].symbol, 1)
+        self.assertEqual(res2.new_tape.tape[0][1].num, 2)
 
         res3 = prover.try_apply_a_rule(stripped_config, (state_A, tape3_alt, 30))
         self.assertEqual(res3.condition, Proof_System.APPLY_RULE)
@@ -1336,7 +1417,7 @@ class ProofSystemTest(unittest.TestCase):
     for limited_rules in (False, True):
       with self.subTest(limited_rules=limited_rules):
         self.options.limited_rules = limited_rules
-        self.options.exp_const_blocks = False
+        self.options.const_blocks = False
         prover_off = Proof_System.Proof_System(tm, self.options, "")
 
         tape2 = Tape.Chain_Tape()
@@ -1348,7 +1429,7 @@ class ProofSystemTest(unittest.TestCase):
 
         self.assertIsNone(prover_off.prove_rule(stripped_config, full_config2, delta_loop=7))
 
-        self.options.exp_const_blocks = True
+        self.options.const_blocks = True
         prover_on = Proof_System.Proof_System(tm, self.options, "")
         rule = prover_on.prove_rule(stripped_config, full_config2, delta_loop=7)
         self.assertIsInstance(rule, Proof_System.Diff_Rule)
@@ -1360,8 +1441,10 @@ class ProofSystemTest(unittest.TestCase):
 
         res_ok = prover_on.try_apply_a_rule(stripped_config, (state_A, tape2.copy(), 0))
         self.assertEqual(res_ok.condition, Proof_System.APPLY_RULE)
-        self.assertEqual(res_ok.new_tape.tape[0][1].num, 1)
-        self.assertEqual(res_ok.new_tape.tape[0][2].num, 2)
+        # 2^5 depletes to 0 under default exp_zero_exponents_end=True, leaving [0^inf, 1^2].
+        self.assertEqual(len(res_ok.new_tape.tape[0]), 2)
+        self.assertEqual(res_ok.new_tape.tape[0][1].symbol, 1)
+        self.assertEqual(res_ok.new_tape.tape[0][1].num, 2)
 
         tape3 = tape2.copy()
         tape3.tape[0][2].num = 3
@@ -1425,7 +1508,6 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1LB1RZ_0LC1LC_0LD0LC_1LE1RA_0LF0LE_1LG1RD_0LH0LG_1LI1RF_0LJ0LI_1RJ1RH")
     tm = Turing_Machine.Block_Macro_Machine(tm, 2)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
     self.options.compute_steps = False
     self.options.only_record_configs = True
 
@@ -1458,14 +1540,11 @@ class ProofSystemTest(unittest.TestCase):
     tm = Turing_Machine.Block_Macro_Machine(tm, 1)
     tm = Turing_Machine.Backsymbol_Macro_Machine(tm)
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
-    self.options.exp_const_blocks = True
     self.options.only_record_configs = True
-    self.options.exp_zero_exponents = True
-    self.options.compute_steps = True
+    self.options.zero_exponents_start = True
 
     sim = Simulator.Simulator(tm, self.options)
-    while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 200:
+    while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 300:
       sim.step()
 
     self.assertIn(0, sim.prover.rules)
@@ -1491,6 +1570,120 @@ class ProofSystemTest(unittest.TestCase):
     self.assertEqual(rule2.level, 3)
     self.assertEqual(rule2.num_loops, 18)
     self.assertEqual(rule2.min_list, [InfNat(), 1, 3, 0])
+
+  def test_exp_zero_exponents_start_and_end_split(self):
+    import Green
+
+    def run_green20(start=False, end=False):
+      tm = Green.green_machine(20)
+      tm = Turing_Machine.Block_Macro_Machine(tm, 1)
+      tm = Turing_Machine.Backsymbol_Macro_Machine(tm)
+      opts = Simulator.create_default_options()
+      opts.prover_level = Proof_System.ProverLevel.ITERATED
+      opts.limited_rules = True
+      opts.const_blocks = True
+      opts.only_record_configs = True
+      opts.zero_exponents_start = start
+      opts.zero_exponents_end = end
+      opts.debug_reprove = True
+      opts.compute_steps = False
+      sim = Simulator.Simulator(tm, opts)
+      while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 200:
+        sim.step()
+      return sim
+
+    # Neither: Rule 0 has min 1 on growing block and min 2 on decreasing block (never 0).
+    sim_none = run_green20()
+    r0_none = sim_none.prover.rules[0]
+    self.assertEqual(r0_none.initial_tape.tape[1][-1].num.const, 1)
+    self.assertEqual(r0_none.initial_tape.tape[1][-3].num.const, 2)
+    for r in sim_none.prover.rules.values():
+      self.assertEqual(Proof_System._rule_zero_min_slots(r), ())
+
+    # Start-only: Rule 0 starts at 0 on growing block, but decreasing block still stays >= 1 (min 2).
+    sim_start = run_green20(start=True)
+    r0_start = sim_start.prover.rules[0]
+    self.assertEqual(r0_start.initial_tape.tape[1][-1].num.const, 0)
+    self.assertEqual(r0_start.initial_tape.tape[1][-3].num.const, 2)
+
+    # End-only: Rule 0 depletes decreasing block to 0 (min 1), but no rule has a 0-min starting slot.
+    sim_end = run_green20(end=True)
+    r0_end = sim_end.prover.rules[0]
+    self.assertEqual(r0_end.initial_tape.tape[1][-1].num.const, 1)
+    self.assertEqual(r0_end.initial_tape.tape[1][-3].num.const, 1)
+    for r in sim_end.prover.rules.values():
+      self.assertEqual(Proof_System._rule_zero_min_slots(r), ())
+
+    # Both enabled: Rule 0 has min 0 on growing block and min 1 on decreasing block.
+    sim_both = run_green20(start=True, end=True)
+    r0_both = sim_both.prover.rules[0]
+    self.assertEqual(r0_both.initial_tape.tape[1][-1].num.const, 0)
+    self.assertEqual(r0_both.initial_tape.tape[1][-3].num.const, 1)
+
+  def test_last_rule_var_info_non_limiting_req_min_ge_2(self):
+    # Regression test: under exp_zero_exponents_end=True, a sub-rule with a non-limiting
+    # block requiring req_min >= 2 must record req_cur_min = K - req_min (not K - req_min + 1),
+    # so the outer rule's req_min_outer = C - min_val + 0 preserves req_min instead of req_min - 1.
+    tm = IO.parse_tm("1RB---_---0LA")
+    state_A = Turing_Machine.Simple_Machine_State(0)
+
+    def make_tape(left_ones, right_ones):
+      t = Tape.Chain_Tape()
+      t.init(0, Turing_Machine.RIGHT, self.options)
+      t.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, left_ones)]
+      t.tape[1] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, right_ones)]
+      return t
+
+    a_expr = Algebraic_Expression.Expression_from_string("(a+2)")  # non-limiting, req_min = 2
+    b_expr = Algebraic_Expression.Expression_from_string("(b+1)")  # limiting, req_min = 1
+    diff_rule = Proof_System.Diff_Rule(
+      make_tape(a_expr, b_expr),
+      make_tape(1, -1),
+      state_A,
+      Algebraic_Expression.ConstantToExpression(1),
+      num_loops=1,
+      rule_num=0,
+      depth=1,
+      states_last_seen={},
+    )
+    var_a = a_expr.variable_restricted()
+    var_b = b_expr.variable_restricted()
+    lin_res_tape = make_tape(
+      2 * Algebraic_Expression.VariableToExpression(var_a) + 1,
+      Algebraic_Expression.VariableToExpression(var_b) - 1,
+    )
+    lin_rule, err = Proof_System.Iterated_Rule.try_gen(
+      [None, var_a, None, var_b],
+      [InfNat(), 2, InfNat(), 1],
+      lin_res_tape,
+      None,
+      num_loops=1,
+      rule_num=1,
+      states_last_seen={},
+      depth=2,
+      initial_state=state_A,
+    )
+    self.assertIsNone(err)
+
+    # Outer tape has x + 5 in the non-limiting slot (K = 5) and constant 3 in the limiting slot.
+    x_var = Algebraic_Expression.Variable()
+    x_expr = Algebraic_Expression.VariableToExpression(x_var) + 5
+
+    for end_flag, expected_req_cur_min in ((False, 4), (True, 3)):
+      with self.subTest(exp_zero_exponents_end=end_flag):
+        opts = Simulator.create_default_options()
+        opts.prover_level = Proof_System.ProverLevel.ITERATED
+        opts.zero_exponents_end = end_flag
+        opts.compute_steps = False
+        prover = Proof_System.Proof_System(tm, opts, "")
+
+        ok, _ = prover.apply_diff_rule(diff_rule, (state_A, make_tape(x_expr, 3), 0))
+        self.assertTrue(ok)
+        self.assertEqual(prover.last_rule_var_info[x_var], (expected_req_cur_min, False, 2))
+
+        ok, _ = prover.apply_linear_rule(lin_rule, (state_A, make_tape(x_expr, 3), 0))
+        self.assertTrue(ok)
+        self.assertEqual(prover.last_rule_var_info[x_var], (expected_req_cur_min, False, 2))
 
   def test_not_implemented_error_in_apply_and_prove_rule(self):
     tm = IO.parse_tm("1RB1RC_1LC0RA_1RA1RD_---0RE_1RF1RE_1LG0LB_0LB0LF")
@@ -1544,7 +1737,7 @@ class ProofSystemTest(unittest.TestCase):
     tm2 = IO.parse_tm("1RB0LC_0RC---_1LD0RG_0LE1LB_0LA0LF_1LE1LD_1RC1RF")
     macro_tm2 = Turing_Machine.Block_Macro_Machine(tm2, 12)
     macro_tm2 = Turing_Machine.Backsymbol_Macro_Machine(macro_tm2)
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     sim2 = Simulator.Simulator(macro_tm2, self.options)
     sim2.loop_run(10_000)
     self.assertEqual(sim2.op_state, Turing_Machine.EXPRESSION_TOO_COMPLEX)
@@ -1577,7 +1770,7 @@ class ProofSystemTest(unittest.TestCase):
       Algebraic_Expression.ConstantToExpression(1),
       num_loops=1,
       rule_num=0,
-      level=1,
+      depth=1,
       states_last_seen={},
     )
     rule_l2 = Proof_System.Diff_Rule(
@@ -1587,7 +1780,7 @@ class ProofSystemTest(unittest.TestCase):
       Algebraic_Expression.ConstantToExpression(2),
       num_loops=10,
       rule_num=1,
-      level=2,
+      depth=2,
       states_last_seen={},
     )
 
@@ -1619,7 +1812,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB0LG_1LC0RE_1LD1LB_1LA0RF_1RC1RB_1LB1RD_1LD---")
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 4))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
     while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 10000:
@@ -1651,7 +1844,7 @@ class ProofSystemTest(unittest.TestCase):
       num_loops=1,
       rule_num=0,
       states_last_seen={},
-      level=2,
+      depth=2,
     )
     self.assertIsNone(rule)
     self.assertIn("Variable mismatch", err)
@@ -1684,7 +1877,7 @@ class ProofSystemTest(unittest.TestCase):
       num_loops=2,
       rule_num=0,
       states_last_seen={},
-      level=2,
+      depth=2,
     )
     self.assertIsNone(comp_err)
     self.assertIsNotNone(comp_rule)
@@ -1697,7 +1890,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB0LE_0RC0LA_1LD0RF_0LA0LB_0LB0RD_0RG0RD_1RC---")
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 3))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.exp_mod_iterated = True
+    self.options.mod_iterated = True
     self.options.debug_reprove = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
@@ -1728,7 +1921,7 @@ class ProofSystemTest(unittest.TestCase):
         num_loops=5,
         rule_num=rule_num,
         states_last_seen={},
-        level=2,
+        depth=2,
         initial_state=state_A,
       )
       self.assertIsNone(err)
@@ -1752,7 +1945,6 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB0LG_1LC0RE_1LD1LB_1LA0RF_1RC1RB_1LB1RD_1LD---")
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 4))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.exp_const_blocks = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
     while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 10000:
@@ -1770,9 +1962,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = Green.green_machine(17)
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 2))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
-    self.options.exp_const_blocks = True
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
     while sim.op_state == Turing_Machine.RUNNING and sim.total_loops < 10000:
@@ -1788,9 +1978,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = Green.green_machine(17)
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 2))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
-    self.options.exp_const_blocks = True
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     self.options.debug_reprove = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
@@ -1809,7 +1997,7 @@ class ProofSystemTest(unittest.TestCase):
       rule0.num_steps,
       rule0.num_loops,
       rule0.num,
-      rule0.level,
+      rule0.depth,
       rule0.states_last_seen,
       left_dist=rule0.left_dist,
       right_dist=rule0.right_dist,
@@ -1832,9 +2020,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB0RE_1RC1RA_0LD1LA_1LE1LA_0RB0LF_1LC1LG_0LE---")
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 2))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
-    self.options.exp_const_blocks = True
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     self.options.debug_reprove = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
@@ -1848,9 +2034,7 @@ class ProofSystemTest(unittest.TestCase):
     tm = IO.parse_tm("1RB1RD_1LC1RA_1RB1LD_1RE0LC_0LC0RA")
     macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 2))
     self.options.prover_level = Proof_System.ProverLevel.ITERATED
-    self.options.limited_rules = True
-    self.options.exp_const_blocks = True
-    self.options.exp_zero_exponents = True
+    self.options.zero_exponents_start = True
     self.options.debug_reprove = True
     self.options.compute_steps = False
     sim = Simulator.Simulator(macro_tm, self.options)
@@ -1858,7 +2042,8 @@ class ProofSystemTest(unittest.TestCase):
       sim.step()
     self.assertIn(2, sim.prover.rules)
     rule2 = sim.prover.rules[2]
-    self.assertEqual(rule2.level, 2)
+    self.assertEqual(rule2.level, 1)
+    self.assertEqual(rule2.depth, 2)
     self.assertEqual(rule2.initial_tape.tape[0][-3].num.const, 1)
     self.assertEqual(rule2.initial_tape.tape[0][-1].num.const, 1)
     self.assertEqual(rule2.initial_tape.tape[1][-1].num.const, 3)
@@ -1871,6 +2056,280 @@ class ProofSystemTest(unittest.TestCase):
         if isinstance(b.num, Algebraic_Expression.Algebraic_Expression):
           b.num = b.num.const + 10
     sim.prover._debug_reprove_rule(rule2, (rule2.initial_state, full_tape, 0))
+
+  def test_func_power_levels(self):
+    import Exp_Int
+    from Macro import Rule_Func
+
+    x = Algebraic_Expression.Variable()
+    x_e = Algebraic_Expression.VariableToExpression(x)
+    y = Algebraic_Expression.Variable()
+    y_e = Algebraic_Expression.VariableToExpression(y)
+
+    self.assertEqual(Rule_Func.Add_Func(x, 1, 2).level, 1)
+    self.assertEqual(Rule_Func.Subtract_Func(x, 1, 1).level, 1)
+    self.assertEqual(Rule_Func.Mult_Func(x, 1, 2, 1).level, 2)
+
+    # Polynomial Iterated_Func -> level 2
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, x_e * x_e).level, 2)
+
+    # Exponential step (2^x) -> level 3 (tetration when iterated)
+    exp_step = Exp_Int.exp_int(2, x_e)
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, exp_step).level, 3)
+
+    # Tetration step (2^^x) -> level 4 (pentation when iterated)
+    tet_step = Iterated_Expression(Exp_Int.exp_int(2, y_e), y, 1, x_e)
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, tet_step).level, 4)
+
+    # Pentation step -> level 5
+    z = Algebraic_Expression.Variable()
+    z_e = Algebraic_Expression.VariableToExpression(z)
+    pent_step = Iterated_Expression(Iterated_Expression(Exp_Int.exp_int(2, z_e), z, 1, y_e), y, 1, x_e)
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, pent_step).level, 5)
+
+    # Constant num_reps with var in start_val: (2^.)^3(x) is level 2 -> Iterated_Func is level 3
+    const_reps_step = Iterated_Expression(Exp_Int.exp_int(2, y_e), y, x_e, 3)
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, const_reps_step).level, 3)
+
+    # Variable num_reps where start_val has higher level than step_lvl + 1:
+    # (2^.)^x(pent_step(x)) has level max(3, 1, 4) = 4 -> Iterated_Func is level 5
+    high_start_step = Iterated_Expression(Exp_Int.exp_int(2, y_e), y, pent_step, x_e)
+    self.assertEqual(Rule_Func.Iterated_Func(x, 1, high_start_step).level, 5)
+
+    # Stack safety: deeply nested ExpInt tower (exceeding Python recursion limit)
+    orig_max_depth = Exp_Int.MAX_DEPTH
+    try:
+      Exp_Int.MAX_DEPTH = 2000
+      deep = x_e
+      for _ in range(1200):
+        deep = Exp_Int.ExpInt([Exp_Int.ExpTerm(2, 1, deep)], 0, 1)
+      self.assertEqual(deep.var_levels[x], 2)
+    finally:
+      Exp_Int.MAX_DEPTH = orig_max_depth
+
+  def test_nested_diff_rules_stay_level_1_with_increasing_depth(self):
+    # 1RB2RB---_1RC0LD1LB_2LA0LA0RA_1RD2LC2LB at block_size=1 proves a ladder of
+    # nested Diff_Rules. All should have power level 1, increasing depth, and
+    # count toward num_meta_diff_rules for depth > 1.
+    tm = IO.parse_tm("1RB2RB---_1RC0LD1LB_2LA0LA0RA_1RD2LC2LB")
+    macro_tm = Turing_Machine.Backsymbol_Macro_Machine(Turing_Machine.Block_Macro_Machine(tm, 1))
+    self.options.prover_level = Proof_System.ProverLevel.ITERATED
+    self.options.compute_steps = False
+    sim = Simulator.Simulator(macro_tm, self.options)
+    sim.loop_seek(500)
+
+    self.assertGreaterEqual(sim.prover.num_rules, 4)
+    self.assertEqual(dict(sim.prover.num_rules_by_level), {1: sim.prover.num_rules})
+    self.assertEqual(sim.prover.num_meta_diff_rules, sim.prover.num_rules - 1)
+    depths = sorted(r.depth for r in sim.prover.rules.values())
+    self.assertEqual(depths, list(range(1, sim.prover.num_rules + 1)))
+
+  def test_permutation_rule_composition_edge_cases(self):
+    import Exp_Int
+
+    def make_tape(left_vals, right_vals):
+      t = Tape.Chain_Tape()
+      t.init(0, Turing_Machine.RIGHT, self.options)
+      t.tape[0] = [Tape.Repeated_Symbol(0, InfNat())] + [
+        Tape.Repeated_Symbol(i + 1, v) for i, v in enumerate(left_vals)
+      ]
+      t.tape[1] = [Tape.Repeated_Symbol(0, InfNat())] + [
+        Tape.Repeated_Symbol(i + 1, v) for i, v in enumerate(right_vals)
+      ]
+      return t
+
+    x, y = Algebraic_Expression.Variable(), Algebraic_Expression.Variable()
+    xe, ye = Algebraic_Expression.VariableToExpression(x), Algebraic_Expression.VariableToExpression(y)
+
+    # 1. Identity permutation returns None
+    self.assertIsNone(
+      Proof_System._try_compose_permutation_rule(
+        [None, x, None, y], [InfNat(), 1, InfNat(), 1], make_tape([xe + 1], [ye + 1])
+      )
+    )
+    # 2. Constant slot mismatch returns None
+    self.assertIsNone(
+      Proof_System._try_compose_permutation_rule(
+        [None, None, x, None, y], [InfNat(), 2, 1, InfNat(), 1], make_tape([3, ye + 1], [xe + 1])
+      )
+    )
+    # 3. Linear swap with min-bumping: (x, y) -> (y - 2, x + 1) with mins (3, 5)
+    #    Step 1 needs y - 2 >= 3 (y >= 5, ok) and x + 1 >= 5 (x >= 4, bumps x min from 3 to 4!).
+    res = Proof_System._try_compose_permutation_rule(
+      [None, x, None, y], [InfNat(), 3, InfNat(), 5], make_tape([ye - 2], [xe + 1])
+    )
+    self.assertIsNotNone(res)
+    comp_min, _, order = res
+    self.assertEqual(order, 2)
+    self.assertEqual(comp_min[1], 4)
+    self.assertEqual(comp_min[3], 5)
+
+    # 4. Non-linear (ExpInt) swap with min-bumping: (x, y) -> (2^y, x + 1) with mins (10, 1)
+    #    Step 1 needs 2^y >= 10 -> bumps y min from 1 to 4 (2^4 = 16 >= 10).
+    res_exp = Proof_System._try_compose_permutation_rule(
+      [None, x, None, y], [InfNat(), 10, InfNat(), 1], make_tape([Exp_Int.exp_int(2, ye)], [xe + 1])
+    )
+    self.assertIsNotNone(res_exp)
+    exp_min, _, exp_order = res_exp
+    self.assertEqual(exp_order, 2)
+    self.assertEqual(exp_min[3], 4)
+
+    # 5. Non-increasing non-linear swap returns None
+    self.assertIsNone(
+      Proof_System._try_compose_permutation_rule(
+        [None, x, None, y], [InfNat(), 1, InfNat(), 1], make_tape([Exp_Int.exp_int(2, ye)], [-xe + 10])
+      )
+    )
+
+  def test_prepare_tape_zero_min_slots_and_nums_equal(self):
+    import Exp_Int
+
+    # 1. _prepare_tape_for_rule inserting an omitted 0-min block (both full-tape and limited)
+    state_A = Turing_Machine.Simple_Machine_State(0)
+    a_expr = Algebraic_Expression.Expression_from_string("(a+0)")
+    b_expr = Algebraic_Expression.Expression_from_string("(b+1)")
+
+    init_tape = Tape.Chain_Tape()
+    init_tape.init(0, Turing_Machine.RIGHT, self.options)
+    init_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, a_expr)]
+    init_tape.tape[1] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(2, b_expr)]
+    diff_tape = Tape.Chain_Tape()
+    diff_tape.init(0, Turing_Machine.RIGHT, self.options)
+    diff_tape.tape[0] = [Tape.Repeated_Symbol(0, 0), Tape.Repeated_Symbol(1, 1)]
+    diff_tape.tape[1] = [Tape.Repeated_Symbol(0, 0), Tape.Repeated_Symbol(2, -1)]
+
+    full_rule = Proof_System.Diff_Rule(init_tape, diff_tape, state_A, None, 1, 0, depth=1, states_last_seen={})
+    # Tape missing the 0-min 1^0 block on the left:
+    short_tape = Tape.Chain_Tape()
+    short_tape.init(0, Turing_Machine.RIGHT, self.options)
+    short_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat())]
+    short_tape.tape[1] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(2, 5)]
+    prep, _, _, _, _ = Proof_System._prepare_tape_for_rule(full_rule, short_tape)
+    self.assertEqual([(b.symbol, b.num) for b in prep.tape[0]], [(0, InfNat()), (1, 0)])
+
+    # Limited rule with left_dist=1 (expects [1^(a>=0)]) applied to tape missing 1^0:
+    lim_init = Tape.Chain_Tape()
+    lim_init.init(0, Turing_Machine.RIGHT, self.options)
+    lim_init.tape[0] = [Tape.Repeated_Symbol(1, a_expr)]
+    lim_init.tape[1] = [Tape.Repeated_Symbol(2, b_expr)]
+    lim_diff = Tape.Chain_Tape()
+    lim_diff.init(0, Turing_Machine.RIGHT, self.options)
+    lim_diff.tape[0] = [Tape.Repeated_Symbol(1, 1)]
+    lim_diff.tape[1] = [Tape.Repeated_Symbol(2, -1)]
+    lim_rule = Proof_System.Diff_Rule(
+      lim_init, lim_diff, state_A, None, 1, 0, depth=1, states_last_seen={}, left_dist=1, right_dist=1
+    )
+    prep_lim, save_l, _, eff_l, _ = Proof_System._prepare_tape_for_rule(lim_rule, short_tape)
+    self.assertEqual(eff_l, 0)
+    self.assertEqual([(b.symbol, b.num) for b in save_l], [(0, InfNat())])
+    self.assertEqual([(b.symbol, b.num) for b in prep_lim.tape[0]], [(1, 0)])
+
+    # 2. _nums_equal edge cases: InfNat, Algebraic_Expression, ExpInt, large tower approx
+    self.assertTrue(Proof_System._nums_equal(InfNat(), InfNat()))
+    self.assertFalse(Proof_System._nums_equal(InfNat(), 5))
+    x = Algebraic_Expression.Variable()
+    xe = Algebraic_Expression.VariableToExpression(x)
+    self.assertTrue(Proof_System._nums_equal(2 * xe + 3, 2 * xe + 3))
+    self.assertFalse(Proof_System._nums_equal(2 * xe + 3, 2 * xe + 4))
+    e1 = Exp_Int.exp_int(2, xe + 1)
+    e2 = Exp_Int.exp_int(2, xe + 1)
+    self.assertTrue(Proof_System._nums_equal(e1, e2))
+    self.assertFalse(Proof_System._nums_equal(e1, Exp_Int.exp_int(2, xe + 2)))
+    # Large tower (uparrow >= 2) float-tolerance equality
+    t1 = Exp_Int.exp_int(2, Exp_Int.exp_int(2, Exp_Int.exp_int(2, 100)))
+    t2 = Exp_Int.exp_int(2, Exp_Int.exp_int(2, Exp_Int.exp_int(2, 100)))
+    self.assertTrue(Proof_System._nums_equal(t1, t2))
+
+    # 3. series_sum with k^2, k^3, and unsupported k^4
+    k = Algebraic_Expression.Variable()
+    ke = Algebraic_Expression.VariableToExpression(k)
+    self.assertEqual(Proof_System.series_sum(ke**2, k, 5), sum(i**2 for i in range(5)))
+    self.assertEqual(Proof_System.series_sum(ke**3, k, 5), sum(i**3 for i in range(5)))
+    with self.assertRaises(NotImplementedError):
+      Proof_System.series_sum(ke**4, k, 5)
+
+  def test_early_abort_and_structural_fail_cache_multi_neg_diff(self):
+    import copy
+
+    tm = IO.parse_tm("1RB3LA1LA1RA1RA_2LB2RA---4RB1LB")
+    macro_tm = Turing_Machine.Backsymbol_Macro_Machine(tm)
+    options = copy.copy(self.options)
+    options.prover_level = Proof_System.MAX_PROVER_LEVEL
+    options.limited_rules = True
+    sim = Simulator.Simulator(macro_tm, options)
+    sim.loop_run(2_000, max_loops=2_000)
+
+    # Both Rule 0 (two decreasing vars) and Rule 1 (depth-2 meta rule using Rule 0)
+    # should still be proven.
+    self.assertEqual(sim.prover.num_rules, 2)
+    self.assertEqual(sim.prover.num_meta_diff_rules, 1)
+    # Structural failures on the 7-loop cycle should abort early and be cached
+    # (at most 7 failures, one per stripped config in the 7-loop cycle).
+    self.assertLessEqual(sim.prover.num_failed_proofs, 7)
+    self.assertLess(sim.prover.num_loops, 100)
+    self.assertEqual(sim.prover.last_prove_fail_reason, Proof_System.MULTI_NEG_DIFF)
+    self.assertGreater(len(sim.prover._structural_fail_delta_loops), 0)
+
+  def test_apply_diff_rule_checks_all_blocks_before_structural_fail(self):
+    state_A = Turing_Machine.Simple_Machine_State(0)
+    a_expr = Algebraic_Expression.Expression_from_string("(a+3)")
+    b_expr = Algebraic_Expression.Expression_from_string("(b+5)")
+
+    init_tape = Tape.Chain_Tape()
+    init_tape.init(0, Turing_Machine.RIGHT, self.options)
+    init_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, a_expr)]
+    init_tape.tape[1] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(2, b_expr), Tape.Repeated_Symbol(3, 2)]
+
+    diff_tape = Tape.Chain_Tape()
+    diff_tape.init(0, Turing_Machine.RIGHT, self.options)
+    diff_tape.tape[0] = [Tape.Repeated_Symbol(0, 0), Tape.Repeated_Symbol(1, -3)]
+    diff_tape.tape[1] = [Tape.Repeated_Symbol(0, 0), Tape.Repeated_Symbol(2, 1), Tape.Repeated_Symbol(3, 0)]
+
+    rule = Proof_System.Diff_Rule(init_tape, diff_tape, state_A, None, 2, 0, depth=1, states_last_seen={})
+    prover = Proof_System.Proof_System(IO.parse_tm("1RB---_---0LA"), self.options, "")
+    prover.frozen = True
+
+    x_expr = Algebraic_Expression.Expression_from_string("(x+10)")
+    y_expr = Algebraic_Expression.Expression_from_string("(y+5)")
+
+    # Later constant block mismatches (3^1 vs 3^2): must return CONST_MISMATCH, not COLLATZ_DIFF.
+    bad_const_tape = Tape.Chain_Tape()
+    bad_const_tape.init(0, Turing_Machine.RIGHT, self.options)
+    bad_const_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, x_expr)]
+    bad_const_tape.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(2, y_expr),
+      Tape.Repeated_Symbol(3, 1),
+    ]
+    ok, res = prover.apply_diff_rule(rule, (state_A, bad_const_tape, 0))
+    self.assertFalse(ok)
+    self.assertEqual(res, Proof_System.CONST_MISMATCH)
+
+    # Later variable block is below min (2 < 5): must return None, not COLLATZ_DIFF.
+    below_min_tape = Tape.Chain_Tape()
+    below_min_tape.init(0, Turing_Machine.RIGHT, self.options)
+    below_min_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, x_expr)]
+    below_min_tape.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(2, 2),
+      Tape.Repeated_Symbol(3, 2),
+    ]
+    ok, res = prover.apply_diff_rule(rule, (state_A, below_min_tape, 0))
+    self.assertFalse(ok)
+    self.assertIsNone(res)
+
+    # All blocks satisfy mins & consts: now it reports COLLATZ_DIFF.
+    good_tape = Tape.Chain_Tape()
+    good_tape.init(0, Turing_Machine.RIGHT, self.options)
+    good_tape.tape[0] = [Tape.Repeated_Symbol(0, InfNat()), Tape.Repeated_Symbol(1, x_expr)]
+    good_tape.tape[1] = [
+      Tape.Repeated_Symbol(0, InfNat()),
+      Tape.Repeated_Symbol(2, y_expr),
+      Tape.Repeated_Symbol(3, 2),
+    ]
+    ok, res = prover.apply_diff_rule(rule, (state_A, good_tape, 0))
+    self.assertFalse(ok)
+    self.assertEqual(res, Proof_System.COLLATZ_DIFF)
 
 
 class TestProverLevelOptions(unittest.TestCase):
@@ -1959,6 +2418,37 @@ class TestProverLevelOptions(unittest.TestCase):
       with self.subTest(args=args):
         with self.assertRaises(SystemExit):
           self._parse(args)
+
+  def test_zero_exponents_cli_options(self):
+    tm = IO.parse_tm("1RB---_---0LA")
+    new_cases = [
+      ([], False, True),
+      (["-F", "no-zero-exponents-end"], False, False),
+      (["-F", "zero-exponents-start"], True, True),
+      (["-F", "zero-exponents-start,no-zero-exponents-end"], True, False),
+    ]
+    for args, exp_start, exp_end in new_cases:
+      with self.subTest(args=args):
+        opts, err = self._parse(args)
+        self.assertEqual(err, "")
+        prover = Proof_System.Proof_System(tm, opts, "")
+        self.assertEqual(prover.zero_exponents_start, exp_start)
+        self.assertEqual(prover.zero_exponents_end, exp_end)
+
+    deprecated_cases = [
+      (["--no-zero-exponents-end"], False, False),
+      (["--exp-zero-exponents"], True, True),
+      (["--exp-zero-exponents-start"], True, True),
+      (["--exp-zero-exponents", "--no-zero-exponents-end"], True, False),
+      (["--exp-zero-exponents-start", "--no-zero-exponents-end"], True, False),
+    ]
+    for args, exp_start, exp_end in deprecated_cases:
+      with self.subTest(args=args):
+        opts, err = self._parse(args)
+        self.assertIn("deprecated", err)
+        prover = Proof_System.Proof_System(tm, opts, "")
+        self.assertEqual(prover.zero_exponents_start, exp_start)
+        self.assertEqual(prover.zero_exponents_end, exp_end)
 
 
 if __name__ == "__main__":

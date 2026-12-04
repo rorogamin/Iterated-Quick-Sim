@@ -1122,7 +1122,11 @@ def _validate_cert_schema(cert: Any) -> None:
       pl = _strict_int(macro_cfg["prover_level"], "macro_config.prover_level")
       if pl < 0 or pl > 5:
         raise CertVerificationError(f"macro_config.prover_level must be between 0 and 5, got {pl}")
-    for bf in ("backsymbol", "motif_rle", "strict_proven", "exp_zero_exponents", "exp_mod_iterated", "inductive"):
+    for bf in (
+      "backsymbol", "motif_rle", "strict_proven",
+      "zero_exponents_start", "zero_exponents_end", "mod_iterated",
+      "exp_zero_exponents", "exp_mod_iterated", "inductive",
+    ):
       if bf in macro_cfg and not isinstance(macro_cfg[bf], bool):
         raise CertVerificationError(f"macro_config.{bf} must be a boolean, got {type(macro_cfg[bf]).__name__}")
   rules = cert.get("rules")
@@ -1211,7 +1215,9 @@ def _replay_end_to_end(
   motif_choices = [bool(macro_cfg["motif_rle"])] if "motif_rle" in macro_cfg else [False, True]
   strict_mode = bool(force_strict_proven) if force_strict_proven is not None else bool(macro_cfg.get("strict_proven", False))
   exp_zero = bool(macro_cfg.get("exp_zero_exponents", True))
-  exp_mod_it = bool(macro_cfg.get("exp_mod_iterated", True))
+  exp_zero_start = bool(macro_cfg.get("zero_exponents_start", exp_zero))
+  exp_zero_end = bool(macro_cfg.get("zero_exponents_end", exp_zero))
+  exp_mod_it = bool(macro_cfg.get("mod_iterated", macro_cfg.get("exp_mod_iterated", True)))
   use_inductive = bool(macro_cfg.get("inductive", True))
   init_state_idx = _strict_int(macro_cfg.get("init_state", 0), "macro_config.init_state") if "init_state" in macro_cfg else 0
   prover_level_cfg = (
@@ -1225,7 +1231,6 @@ def _replay_end_to_end(
     Turing_Machine.INF_REPEAT: "INF_REPEAT",
     Turing_Machine.RUNNING: "RUNNING",
     Turing_Machine.OVER_LOOPS: "OVER_LOOPS",
-    Turing_Machine.OVER_STEPS_IN_MACRO: "OVER_STEPS_IN_MACRO",
     Turing_Machine.EXPRESSION_TOO_COMPLEX: "EXPRESSION_TOO_COMPLEX",
   }
 
@@ -1254,6 +1259,12 @@ def _replay_end_to_end(
       opts.motif_rle = motif
       opts.exp_zero_exponents = exp_zero
       opts.exp_mod_iterated = exp_mod_it
+      opts.zero_exponents_start = exp_zero_start
+      opts.zero_exponents_end = exp_zero_end
+      opts.mod_iterated = exp_mod_it
+      # These are the certificate's explicit configuration; do not let legacy
+      # attributes override them during replay.
+      opts._explicit_features = {"zero_exponents_start", "zero_exponents_end", "mod_iterated"}
       opts.inductive = use_inductive
       opts.compute_steps = bool(want_steps)
       opts.max_loops = max_loops
