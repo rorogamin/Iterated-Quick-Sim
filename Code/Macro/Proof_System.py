@@ -666,6 +666,21 @@ def _rule_zero_min_slots(rule):
   return tuple(slots)
 
 
+def _zero_min_boundary_is_partial(sym, half):
+  """Whether the saved block next to a zero-min motif slot is a motif fragment."""
+  if not isinstance(sym, Simulator.Tape.Motif_Symbol) or not half:
+    return False
+  actual = half[-1].symbol
+  if actual == sym.pattern[0]:
+    return True
+  # A blank-leading motif such as (0 1) can be partially materialized with its
+  # trailing nonblank symbol next to the rule region.  Nonblank middle symbols
+  # are fragments too (e.g. (2 1 0) meeting 1).
+  if actual != 0 and actual in sym.pattern[1:-1]:
+    return True
+  return bool(sym.pattern) and sym.pattern[0] == 0 and actual != 0 and actual == sym.pattern[-1]
+
+
 def _insert_tuple_at(tup, idx, val):
   return tup[:idx] + (val,) + tup[idx:]
 
@@ -701,6 +716,10 @@ def _prepare_tape_for_rule(rule, start_tape):
         tail_syms = tuple(b.symbol for b in tail)
         for slot_idx, sym in slots_by_dir[dir]:
           if _insert_tuple_at(tail_syms, slot_idx, sym) == exp:
+            # If the actual neighbour is a fragment of the omitted motif, the
+            # rule would skip real work by treating it as absent.
+            if slot_idx == len(tail) and _zero_min_boundary_is_partial(sym, half):
+              continue
             save[dir] = _slice_tape_head(half, dist - 1)
             prepared.tape[dir] = tail[:slot_idx] + [Simulator.Tape.Repeated_Symbol(sym, 0)] + tail[slot_idx:]
             eff_dist[dir] = dist - 1
@@ -715,6 +734,8 @@ def _prepare_tape_for_rule(rule, start_tape):
       if cur_syms != exp and len(half) == len(exp) - 1:
         for slot_idx, sym in slots_by_dir[dir]:
           if _insert_tuple_at(cur_syms, slot_idx, sym) == exp:
+            if slot_idx == len(half) and _zero_min_boundary_is_partial(sym, half):
+              continue
             prepared.tape[dir] = half[:slot_idx] + [Simulator.Tape.Repeated_Symbol(sym, 0)] + half[slot_idx:]
             break
 
@@ -1955,6 +1976,12 @@ class Proof_System:
           new_tape.tape[dir],
         )
       ):
+        # Symbol alignment is a precondition, not an assumption. In particular,
+        # a zero-min slot may have been inserted at a boundary where the actual
+        # tape has a different block (e.g. a motif rule meeting a plain one);
+        # consuming that block by position alone is unsound.
+        if new_block.symbol != init_block.symbol:
+          return False, None
         # The constant term in init_block.num represents the minimum
         # required value.
         if isinstance(init_block.num, Algebraic_Expression):
@@ -2154,7 +2181,12 @@ class Proof_System:
   def apply_linear_rule(self, rule, start_config):
     # Unpack input
     start_state, start_tape, start_loop_num = start_config
-    current_list = [block.num for block in start_tape.tape[0] + start_tape.tape[1]]
+    start_blocks = start_tape.tape[0] + start_tape.tape[1]
+    if len(start_blocks) == len(rule.block_list) and any(
+      block.symbol != expected for block, expected in zip(start_blocks, rule.block_list)
+    ):
+      return False, None
+    current_list = [block.num for block in start_blocks]
     assert len(current_list) == len(rule.var_list)
 
     if self.prover_level >= ProverLevel.ITERATED:

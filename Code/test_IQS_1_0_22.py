@@ -116,7 +116,10 @@ class TestTransfiniteMultFunc(unittest.TestCase):
 
   def test_bb35_transfinite_block_count_machine_halts(self):
     # Regression: this machine hit "Cannot multiply SymLinearCombo by 2^f_{omega+1}(...)"
-    # and exited EXPRESSION_TOO_COMPLEX at loop 2,609; it must halt at 2,617.
+    # and exited EXPRESSION_TOO_COMPLEX at loop 2,609; it must halt.  Rejecting an
+    # omitted motif whose real neighbour is only a motif fragment changes the
+    # macro path (2,833 loops instead of the old 2,617-loop shortcut), but the
+    # machine still halts.
     tm = "4RB3RA1LC2RB1RZ_3LC3LA4LA2RB3LB_3RA1LA3LC2RC4LB"
     p = subprocess.run(
       [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "--json", "--no-strict-proven"],
@@ -126,7 +129,7 @@ class TestTransfiniteMultFunc(unittest.TestCase):
     self.assertEqual(p.returncode, 0, p.stderr)
     data = json.loads(p.stdout.strip().splitlines()[-1])
     self.assertEqual(data["status"], "HALT")
-    self.assertEqual(data["total_loops"], 2617)
+    self.assertEqual(data["total_loops"], 2833)
     self.assertTrue(data["score_exact"])
 
   def test_mult_func_zero_reps_returns_start(self):

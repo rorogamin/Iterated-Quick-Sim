@@ -1,0 +1,343 @@
+{
+  "schema_version": "1.0",
+  "prover": "Iterated_Quick_Sim",
+  "prover_version": "1.0.23",
+  "tm_tnf": "1RB0LA_0RC1RD_0LD1RE_1LA0RF_0RD0LD_1RD---",
+  "num_states": 6,
+  "num_symbols": 2,
+  "macro_config": {
+    "block_size": 1,
+    "backsymbol": true,
+    "init_state": 0,
+    "prover_level": 5,
+    "motif_rle": true,
+    "strict_proven": true,
+    "zero_exponents_start": true,
+    "zero_exponents_end": true,
+    "mod_iterated": true,
+    "exp_zero_exponents": true,
+    "exp_mod_iterated": true,
+    "inductive": true
+  },
+  "outcome": {
+    "status": "UNDEFINED",
+    "total_loops": 440,
+    "outer_loops": 434,
+    "prover_loops": 6,
+    "nonzeros": {
+      "type": "Const",
+      "val": 21
+    },
+    "span": {
+      "type": "Const",
+      "val": 41
+    },
+    "steps": {
+      "type": "Const",
+      "val": 770
+    }
+  },
+  "trace_truncated": false,
+  "rules": {
+    "finite_rules": [
+      {
+        "rule_id": 0,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(A,0)",
+        "direction": 0,
+        "is_limited": true,
+        "left_dist": 2,
+        "right_dist": 1,
+        "num_loops": 4,
+        "num_uses": 3,
+        "repr": "Diff Rule 0\nLevel: 1\nStart Config: (0 1)^(e \u2265 1) 0^1 <A (0) (1 0)^(g \u2265 0)\nSingle Iter:\n  e -> e - 1\n  g -> g + 1\nLoops: 4\nSteps: 6",
+        "left_blocks": [
+          {
+            "symbol": "(0 1)",
+            "init": {
+              "type": "Linear",
+              "var": "e",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          },
+          {
+            "symbol": "0",
+            "init": {
+              "type": "Const",
+              "val": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": 0
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "(1 0)",
+            "init": {
+              "type": "Linear",
+              "var": "g",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": 1,
+        "kind": "Diff_Rule",
+        "ordinal_level": {
+          "kind": "finite",
+          "n": 1
+        },
+        "state": "(F,0)",
+        "direction": 1,
+        "is_limited": true,
+        "left_dist": 1,
+        "right_dist": 1,
+        "num_loops": 2,
+        "num_uses": 3,
+        "repr": "Diff Rule 1\nLevel: 1\nStart Config: (0 1)^(m \u2265 0) (0) F> (1 0)^(o \u2265 1)\nSingle Iter:\n  m -> m + 1\n  o -> o - 1\nLoops: 2\nSteps: 2",
+        "left_blocks": [
+          {
+            "symbol": "(0 1)",
+            "init": {
+              "type": "Linear",
+              "var": "m",
+              "coef": 1,
+              "const": 0
+            },
+            "diff": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ],
+        "right_blocks": [
+          {
+            "symbol": "(1 0)",
+            "init": {
+              "type": "Linear",
+              "var": "o",
+              "coef": 1,
+              "const": 1
+            },
+            "diff": {
+              "type": "Const",
+              "val": -1
+            }
+          }
+        ]
+      }
+    ],
+    "omega_rules": [],
+    "omega_plus_1_rules": []
+  },
+  "execution_trace": [
+    {
+      "kind": "concrete_segment",
+      "loop_num": 0,
+      "start_tape": {},
+      "start_head": 0,
+      "start_state": 0,
+      "num_steps": 64,
+      "end_tape": {
+        "-1": 1,
+        "-3": 1,
+        "1": 1,
+        "8": 1,
+        "5": 1,
+        "2": 1,
+        "3": 1
+      },
+      "end_head": 2,
+      "end_state": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 351,
+      "rule_id": null,
+      "state": "(A,0)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 374,
+      "rule_id": null,
+      "state": "(F,0)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 377,
+      "rule_id": 0,
+      "state": "(A,0)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 421,
+      "rule_id": 1,
+      "state": "(F,0)",
+      "direction": 1
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 424,
+      "rule_id": 0,
+      "state": "(A,0)",
+      "direction": 0
+    },
+    {
+      "kind": "finite_rule",
+      "loop_num": 432,
+      "rule_id": 1,
+      "state": "(F,0)",
+      "direction": 1
+    },
+    {
+      "kind": "terminal",
+      "loop_num": 434,
+      "status": "UNDEFINED",
+      "final_config": {
+        "state": "(Z,1)",
+        "direction": 1,
+        "left": [
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 2
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "(0 1)",
+            "count": {
+              "type": "Const",
+              "val": 4
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ],
+        "right": [
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Inf"
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 2
+            }
+          },
+          {
+            "symbol": "(1 0)",
+            "count": {
+              "type": "Const",
+              "val": 7
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 3
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          },
+          {
+            "symbol": "0",
+            "count": {
+              "type": "Const",
+              "val": 2
+            }
+          },
+          {
+            "symbol": "1",
+            "count": {
+              "type": "Const",
+              "val": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

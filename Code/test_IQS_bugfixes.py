@@ -206,6 +206,12 @@ class TestTapeProverAndInductiveFixes(unittest.TestCase):
     ms = Tape.Motif_Symbol((1, 0))
     self.assertEqual(Tape.eval_motif_symbol(ms, tm.eval_symbol), 1)
     self.assertEqual(Tape.motif_block_size(ms), 2)
+    one = Tape.Repeated_Symbol(1, 2)
+    zero = Tape.Repeated_Symbol(0, 2)
+    self.assertTrue(Proof_System._zero_min_boundary_is_partial(Tape.Motif_Symbol((0, 1)), [zero, one]))
+    self.assertTrue(Proof_System._zero_min_boundary_is_partial(Tape.Motif_Symbol((1, 0)), [zero, one]))
+    self.assertTrue(Proof_System._zero_min_boundary_is_partial(Tape.Motif_Symbol((2, 1, 0)), [zero, one]))
+    self.assertFalse(Proof_System._zero_min_boundary_is_partial(Tape.Motif_Symbol((1, 0)), [zero, zero]))
 
   def test_past_config_repr(self):
     pc = Proof_System.Past_Config()
@@ -416,6 +422,35 @@ class TestQuickSimVerifierBatchSimulatorFixes(unittest.TestCase):
       cwd=CODE_DIR, capture_output=True, text=True, timeout=15,
     )
     self.assertNotEqual(p_bad.returncode, 0)
+
+  def test_motif_zero_slot_does_not_false_halt_bb6_holdouts(self):
+    # Regression: a motif rule could consume an omitted zero-min block by
+    # position while the real tape had a plain fragment of that motif.  Both
+    # of these BB(6) holdouts used to report UNDEFINED under default motif_rle
+    # and --strict-proven, and their false certificates passed strict replay.
+    for tm in (
+      "1RB0LF_1LC0RB_0LD1LA_0RA1LE_0LA0RA_1LA---",
+      "1RB0LA_0RC1RD_0LD1RE_1LA0RF_0RD0LD_1RD---",
+    ):
+      p = subprocess.run(
+        [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "--strict-proven", "--max-loops=200000", "--json", "--no-steps"],
+        cwd=CODE_DIR, capture_output=True, text=True, timeout=300,
+      )
+      self.assertNotIn("Traceback", p.stderr)
+      self.assertEqual(p.returncode, 3, p.stdout + p.stderr)
+      data = json.loads(p.stdout.strip().splitlines()[-1])
+      self.assertEqual(data["status"], "OVER_LOOPS")
+      self.assertEqual(data["total_loops"], 200000)
+
+  def test_old_false_motif_certs_fail_strict_replay(self):
+    # These are the certificates the buggy zero-min motif matching used to
+    # produce.  They must never verify again.
+    base = os.path.join(os.path.dirname(CODE_DIR), "Testdata", "motif_zero_min")
+    for name in ("bb6_motif_false_cert_1.json", "bb6_motif_false_cert_2.json"):
+      with open(os.path.join(base, name), "r", encoding="utf-8") as f:
+        cert = json.load(f)
+      with self.assertRaises(verify_cert.CertVerificationError):
+        verify_cert.verify_certificate(cert, strict_replay=True, require_formal=True)
 
   def test_macro_simulator_no_mutate_and_iterated_path(self):
     tm = IO.get_tm("1RB1RZ_1LA1RA")
