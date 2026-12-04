@@ -545,12 +545,20 @@ def _replay_iterated_rule(tm_tnf: str, macro_cfg: dict[str, Any], rule: dict[str
       opts.quiet = True
       opts.motif_rle = has_motif
       if use_finite_prover:
+        exp_zero = bool(macro_cfg.get("exp_zero_exponents", True))
+        exp_zero_start = bool(macro_cfg.get("zero_exponents_start", exp_zero))
+        exp_zero_end = bool(macro_cfg.get("zero_exponents_end", exp_zero))
+        exp_mod = bool(macro_cfg.get("mod_iterated", macro_cfg.get("exp_mod_iterated", True)))
         opts.prover = True
         opts.prover_level = 3
         opts.recursive = True
-        opts.exp_zero_exponents = True
-        opts.exp_mod_iterated = True
-        Iterated_Expression.ALLOW_MOD_ITERATED = True
+        opts.exp_zero_exponents = exp_zero
+        opts.zero_exponents_start = exp_zero_start
+        opts.zero_exponents_end = exp_zero_end
+        opts.exp_mod_iterated = exp_mod
+        opts.mod_iterated = exp_mod
+        opts._explicit_features = {"zero_exponents_start", "zero_exponents_end", "mod_iterated"}
+        Iterated_Expression.ALLOW_MOD_ITERATED = exp_mod
       else:
         opts.prover = False
 
@@ -1900,15 +1908,27 @@ def verify_certificate(cert: dict[str, Any], expected_tnf: str | None = None, al
           f"--strict-replay failed: trace-used finite rule(s) not replayed: {unverified_used}"
         )
 
+  replay_backed = bool(strict_replay or require_formal)
+  if out_status not in ("HALT", "UNDEFINED", "INF_REPEAT"):
+    proof_classification = "UNDECIDED"
+  elif is_formal and require_formal:
+    proof_classification = "FORMAL_INDUCTIVE_PROOF"
+  elif is_formal:
+    # Structural checks only read the certificate's own proof_status fields. Never
+    # present that self-declaration as a formal proof unless --require-formal ran
+    # the strict_proven replay that can actually back it up.
+    proof_classification = "UNVERIFIED_FORMAL_CLAIM"
+  else:
+    proof_classification = "HEURISTIC_EXTRAPOLATION"
+
   return {
     "finite_rules_replayed": finite_rules_replayed,
     "unverified_finite_rules": unverified_finite_rules,
-    "verified": True,
-    # A certificate with an undecided outcome is not a proof of anything; do not label it as one.
-    "proof_classification": (
-      "FORMAL_INDUCTIVE_PROOF" if is_formal else "HEURISTIC_EXTRAPOLATION"
-    ) if out_status in ("HALT", "UNDEFINED", "INF_REPEAT") else "UNDECIDED",
-    "classification_basis": "REPLAY_VERIFIED" if (strict_replay or require_formal) else "TRACE_DECLARED",
+    "verified": True,  # Backward-compatible structural/schema verification flag.
+    "structural_verified": True,
+    "proof_verified": bool(require_formal) and is_formal,
+    "proof_classification": proof_classification,
+    "classification_basis": "REPLAY_VERIFIED" if replay_backed else "TRACE_DECLARED",
     "tm_tnf": tm_tnf,
     "num_states": num_states,
     "num_symbols": num_symbols,
@@ -1930,12 +1950,20 @@ def main():
   parser.add_argument("cert_json", help="Path to JSON proof certificate")
   parser.add_argument("--tnf", default=None, help="Optional expected TNF string to enforce exact match")
   parser.add_argument("--allow-partial", action="store_true", default=False, help="Allow verifying partial/undecided certificates")
-  parser.add_argument("--strict-replay", action="store_true", default=False, help="Fail if any trace-used finite rule could not be replayed")
-  parser.add_argument("--require-formal", action="store_true", default=False, help="Fail unless every used Level-omega and Level-(omega+1) rule is PROVEN_BY_INDUCTION, the replay used no heuristics, and a strict_proven replay reproduces the outcome")
+  parser.add_argument("--strict-replay", dest="strict_replay", action="store_true", default=True, help="Fail if any trace-used finite rule could not be replayed (default; use --no-strict-replay for structural-only checks)")
+  parser.add_argument("--no-strict-replay", dest="strict_replay", action="store_false", help="Skip independent rule/end-to-end replay (NOT recommended; results are only structure-checked)")
+  parser.add_argument("--require-formal", dest="require_formal", action="store_true", default=None, help="Fail unless every used Level-omega and Level-(omega+1) rule is PROVEN_BY_INDUCTION, the replay used no heuristics, and a strict_proven replay reproduces the outcome (default for decided certificates; use --allow-heuristic to opt out)")
+  parser.add_argument("--allow-heuristic", dest="require_formal", action="store_false", help="Permit heuristic certificates and skip the formal-proof requirement (still replays by default)")
   parser.add_argument("--replay-timeout", type=float, default=20.0, help="Wall-clock timeout in seconds for end-to-end replay (default: 20.0, must be > 0)")
   args = parser.parse_args()
   if not math.isfinite(args.replay_timeout) or args.replay_timeout <= 0:
     parser.error(f"--replay-timeout must be a finite number > 0 (got {args.replay_timeout}); omit the flag for the 20.0 s default")
+  # One explicit policy: --no-strict-replay means structural-only; a partial
+  # certificate is explicitly undecided, so it must not inherit the formal gate.
+  if not args.strict_replay:
+    args.require_formal = False
+  elif args.require_formal is None:
+    args.require_formal = not args.allow_partial
 
   try:
     with open(args.cert_json, "r", encoding="utf-8") as f:

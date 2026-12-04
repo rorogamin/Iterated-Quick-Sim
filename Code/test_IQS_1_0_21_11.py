@@ -135,6 +135,30 @@ class TestIQS102111VerifierHardening(unittest.TestCase):
     res = verify_cert.verify_certificate(c1)
     self.assertEqual(res["classification_basis"], "TRACE_DECLARED")
 
+  def test_default_never_reports_unreplayed_formal_claim_as_formal(self):
+    """A forged proof_status must not be reported as FORMAL without --require-formal replay."""
+    with open("../certs/3x4_a14_halt_cert.json", "r", encoding="utf-8") as f:
+      cert = json.load(f)
+    for r in cert["rules"]["omega_rules"] + cert["rules"]["omega_plus_1_rules"]:
+      r["proof_status"] = "PROVEN_BY_INDUCTION"
+      r["induction_proof"] = {"symbolic_step_verified": True, "non_circular": True}
+    res = verify_cert.verify_certificate(cert)
+    self.assertEqual(res["proof_classification"], "UNVERIFIED_FORMAL_CLAIM")
+    self.assertFalse(res["proof_verified"])
+    self.assertEqual(res["classification_basis"], "TRACE_DECLARED")
+
+  def test_cli_no_strict_replay_is_structural_only(self):
+    """--no-strict-replay must actually select structural-only mode."""
+    p = subprocess.run(
+      [sys.executable, "-O", "verify_cert.py", "../certs/bb53_halt_cert.json", "--no-strict-replay"],
+      capture_output=True, text=True,
+    )
+    self.assertEqual(p.returncode, 0, p.stderr)
+    summary = json.loads(p.stdout.split("VERIFIED OK:", 1)[1])
+    self.assertEqual(summary["classification_basis"], "TRACE_DECLARED")
+    self.assertEqual(summary["proof_classification"], "UNVERIFIED_FORMAL_CLAIM")
+    self.assertFalse(summary["proof_verified"])
+
   def test_classification_basis_replay_verified(self):
     """classify_basis: only a replay-backed mode may report REPLAY_VERIFIED."""
     with open("../certs/bb53_halt_cert.json", "r", encoding="utf-8") as f:
