@@ -29,6 +29,7 @@ from Macro import Block_Finder, Iterated_Proof_System, Proof_System, Simulator, 
 from NatExpr import approx_and_full_str, approx_str, uparrow_sort_key
 
 IQS_VERSION = "1.0.23"
+STRICT_PROVEN_DEFAULT = True
 
 
 class Iterated_Simulator(Simulator.Simulator):
@@ -425,7 +426,7 @@ def create_default_iterated_options(prover_level: int = int(Iterated_Proof_Syste
   opts.auto_block_size = False
   opts.motif_rle = False
   opts.inductive = True
-  opts.strict_proven = False
+  opts.strict_proven = STRICT_PROVEN_DEFAULT
   opts.stall_loops = 1_500
   opts.probe_loops = 80_000
   opts.max_exp_depth = 2000
@@ -697,7 +698,8 @@ def main():
   parser.add_option("--no-motif-rle", dest="motif_rle", action="store_false", help="Disable multi-block motif RLE compression")
   parser.add_option("--inductive", action="store_true", default=True, help="Enable 1.0.14 structural-induction lemma prover [Default: on]")
   parser.add_option("--no-inductive", dest="inductive", action="store_false", help="Disable structural-induction lemma prover")
-  parser.add_option("--strict-proven", action="store_true", default=False, help="Reject unproved heuristic Level-omega rules (only PROVEN_BY_INDUCTION)")
+  parser.add_option("--strict-proven", action="store_true", default=STRICT_PROVEN_DEFAULT, help="Reject unproved heuristic Level-omega rules (only PROVEN_BY_INDUCTION) [Default: on]")
+  parser.add_option("--no-strict-proven", dest="strict_proven", action="store_false", help="Allow heuristic extrapolation for candidate hunting (legacy behavior)")
   parser.add_option("--stall-loops", type=int, default=1_500, help="Stall loops before structural induction probes a giant block [Default: %default]")
   parser.add_option("--probe-loops", type=int, default=80_000, help="Loop budget per structural induction witness probe [Default: %default]")
   parser.add_option("--auto-block-size", action="store_true", default=True, help="Auto-select best macro block size when -n is omitted [Default: on]")
@@ -978,7 +980,7 @@ def main():
         print(
           f"Proof classification: HEURISTIC_EXTRAPOLATION "
           f"(total={total_heur}: omega={heur_om}, omega+1={heur_w1}, structural={heur_struct}, compositional={heur_comp}; "
-          f"pass --strict-proven for formal proofs only)"
+          f"omit --no-strict-proven for formal proofs only)"
         )
     return 0
   elif getattr(sim, "timed_out", False):

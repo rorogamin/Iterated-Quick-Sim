@@ -119,7 +119,7 @@ class TestTransfiniteMultFunc(unittest.TestCase):
     # and exited EXPRESSION_TOO_COMPLEX at loop 2,609; it must halt at 2,617.
     tm = "4RB3RA1LC2RB1RZ_3LC3LA4LA2RB3LB_3RA1LA3LC2RC4LB"
     p = subprocess.run(
-      [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "--json"],
+      [sys.executable, "-O", "Iterated_Quick_Sim.py", tm, "--json", "--no-strict-proven"],
       cwd=CODE_DIR, capture_output=True, text=True, timeout=120,
     )
     self.assertNotIn("Traceback", p.stderr)
@@ -246,13 +246,41 @@ class TestCompactSymbolicOutput(unittest.TestCase):
     p = subprocess.run(
       [sys.executable, "-O", "Iterated_Quick_Sim.py",
        "1RB3LB---2RA_2LC3RB1LC2RA_3RB1LB3LC2RC",
-       "-n", "2", "--max-loops", "150000", "--latex"],
+       "-n", "2", "--max-loops", "150000", "--latex", "--no-strict-proven"],
       cwd=CODE_DIR, capture_output=True, text=True, timeout=180,
     )
     self.assertEqual(p.returncode, 0, p.stderr)
     self.assertNotIn("λ", p.stdout)
     self.assertIn("no compact LaTeX form", p.stdout)
     self.assertIn("approximate score: ~ f_ω(15)", p.stdout)
+
+  def test_programmatic_defaults_to_strict_proven(self):
+    opts = Iterated_Quick_Sim.create_default_iterated_options()
+    self.assertTrue(opts.strict_proven)
+    self.assertTrue(Iterated_Quick_Sim.STRICT_PROVEN_DEFAULT)
+    opts.max_loops = 60000
+    opts.time_limit = 30
+    opts.quiet = True
+    opts.print_final = False
+    tnf = "1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC"
+    sim, _ = Iterated_Quick_Sim.run_iterated_sim(IO.get_tm(tnf), 2, True, opts)
+    self.assertNotEqual(str(sim.op_state), "Halt")
+
+  def test_strict_proven_is_default_and_no_flag_allows_heuristics(self):
+    """The CLI must default to strict proofs; --no-strict-proven restores heuristic hunting."""
+    tnf = "1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC"
+    base = [sys.executable, "-O", "Iterated_Quick_Sim.py", tnf, "-n", "2", "--max-loops", "60000", "--json"]
+    strict = subprocess.run(base, cwd=CODE_DIR, capture_output=True, text=True, timeout=120)
+    self.assertEqual(strict.returncode, 3, strict.stderr)
+    strict_data = json.loads(strict.stdout.strip().splitlines()[-1])
+    self.assertEqual(strict_data["status"], "OVER_LOOPS")
+    self.assertEqual(strict_data["proof_classification"], "UNDECIDED")
+
+    heuristic = subprocess.run(base + ["--no-strict-proven"], cwd=CODE_DIR, capture_output=True, text=True, timeout=120)
+    self.assertEqual(heuristic.returncode, 0, heuristic.stderr)
+    heuristic_data = json.loads(heuristic.stdout.strip().splitlines()[-1])
+    self.assertEqual(heuristic_data["status"], "HALT")
+    self.assertEqual(heuristic_data["proof_classification"], "HEURISTIC_EXTRAPOLATION")
 
 
 class TestMonotoneOmegaLevel(unittest.TestCase):
@@ -268,6 +296,7 @@ class TestMonotoneOmegaLevel(unittest.TestCase):
 
   def _run(self, loops):
     opts = Iterated_Quick_Sim.create_default_iterated_options()
+    opts.strict_proven = False  # This champion is a heuristic level-15 proof.
     opts.block_size = 2
     opts.auto_block_size = False
     opts.motif_rle = True

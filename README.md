@@ -2,7 +2,7 @@
 
 An ordinal-accelerated Turing Machine simulator, formal inductive `Level-ω` / `Level-(ω+1)` halting prover, crash-proof parallel batch scanner, and standalone certificate verifier built on top of Shawn and Terry Ligocki's Busy Beaver codebase.
 
-It extends `Quick_Sim` beyond finite iterated rules (`< ω`) to Ackermann (`Level-ω`) and iterated-Ackermann (`Level-(ω+1)`) machines — and can **formally prove `f_{ω+1}` champions halting under `--strict-proven`** with independently verifiable JSON proof certificates.
+It extends `Quick_Sim` beyond finite iterated rules (`< ω`) to Ackermann (`Level-ω`) and iterated-Ackermann (`Level-(ω+1)`) machines — and by default **formally proves `f_{ω+1}` champions halting** with independently verifiable JSON proof certificates.
 
 ---
 
@@ -57,7 +57,7 @@ Max Span: ~ f_ω(8) (_830999 chars_)
 ### Step 2: Choose Your Mode — Formal Proof vs. Candidate Hunting
 IQS has two distinct workflows depending on what you are doing:
 
-1. **Formal Inductive Proof Mode (`--strict-proven`)** — *Use this when you want a mathematically rigorous, zero-heuristic proof of halting.*
+1. **Formal Inductive Proof Mode (`--strict-proven`, default)** — *Use this when you want a mathematically rigorous, zero-heuristic proof of halting.*
    - Rejects all heuristic extrapolations and witness guesses.
    - Allows ONLY formally proven finite `Proof_System` rules and non-circular symbolic inductive proofs (`PROVEN_BY_INDUCTION`) at `Level-ω` and `Level-(ω+1)`.
    - Output will report `Proof classification: FORMAL_INDUCTIVE_PROOF (total=0: omega=0, omega+1=0, structural=0, compositional=0)`.
@@ -74,14 +74,14 @@ IQS has two distinct workflows depending on what you are doing:
    python3 -O Iterated_Quick_Sim.py ../Machines/3x4-t2048 --strict-proven
    ```
 
-2. **Candidate-Hunting Mode (default, `--strict-proven` OFF)** — *Use this when exploring unknown holdouts to discover potential champions fast.*
+2. **Candidate-Hunting Mode (`--no-strict-proven`)** — *Use this when exploring unknown holdouts to discover potential champions fast.*
    - Enables heuristic `Level-ω`, `Level-(ω+1)`, compositional, and structural-induction extrapolations.
    - Always prints `Proof classification: HEURISTIC_EXTRAPOLATION (total=N: ...)` whenever any heuristic step was used, so you never confuse a candidate with a formal proof.
-   - Once you find an interesting candidate halter, re-run it with `--strict-proven` (or inspect its rules with `-v`) to verify it formally.
+   - Once you find an interesting candidate halter, re-run it without `--no-strict-proven` (or inspect its rules with `-v`) to verify it formally.
 
    ```bash
    # Explore a hard machine with a 10-second wall-clock cap
-   python3 -O Iterated_Quick_Sim.py ../Machines/3x4-a14 -n 2 --max-loops=150000 --time-limit=10
+   python3 -O Iterated_Quick_Sim.py ../Machines/3x4-a14 -n 2 --max-loops=150000 --time-limit=10 --no-strict-proven
    ```
 
 ### Step 3: Export & Independently Verify Proof Certificates
@@ -109,15 +109,15 @@ What `verify_cert.py` enforces:
 Use `Iterated_Batch.py` to screen hundreds or thousands of TNF holdouts across multiple cores. Each worker is supervised by a cross-platform parent watchdog so a pathological machine can never hang your sweep:
 
 ```bash
-# Candidate-hunting sweep (strict prover OFF, auto block size, 4 workers, 2s per-TM cap)
-python3 -O Iterated_Batch.py machines.txt results.tsv --workers 4 --block-size 0 --max-loops 10000 --time-limit 2.0
+# Candidate-hunting sweep (heuristic prover, auto block size, 4 workers, 2s per-TM cap)
+python3 -O Iterated_Batch.py machines.txt results.tsv --workers 4 --block-size 0 --max-loops 10000 --time-limit 2.0 --no-strict-proven
 
-# Formal-proof-only sweep outputting JSONL
+# Formal-proof-only sweep outputting JSONL (strict is the default)
 python3 -O Iterated_Batch.py machines.txt results.jsonl --workers 4 --strict-proven --format jsonl
 ```
 
 ### Step 5: Use IQS from Python (Programmatic API)
-`run_iterated_sim()` returns `(sim, cert)` with a full verifiable certificate by default and automatically scopes global flags (such as `Iterated_Expression.ALLOW_MOD_ITERATED`) so runs never leak state into each other:
+`run_iterated_sim()` returns `(sim, cert)` with a full verifiable certificate by default and automatically scopes global flags (such as `Iterated_Expression.ALLOW_MOD_ITERATED`) so runs never leak state into each other. `create_default_iterated_options()` now defaults `strict_proven=True`; set `opts.strict_proven = False` only when you deliberately want heuristic candidate-hunting behavior.
 
 ```python
 import IO
@@ -148,7 +148,8 @@ print(sim.op_state, summary["proof_classification"])
 | ----- | ----- | ----- |
 | `-n <N>` / `--block-size=<N>` | auto | Force macro block size `N >= 1` (`-n 0` exits `2`; omit `-n` to use `--auto-block-size`). |
 | `--no-auto-block-size` | off | Fall back to legacy `Block_Finder` instead of the ordinal block-size selector. |
-| `--strict-proven` | off | Reject all heuristic rules and witness extrapolations; allow only formally proven finite rules and non-circular inductive proofs (`PROVEN_BY_INDUCTION`). |
+| `--strict-proven` | on | Reject all heuristic rules and witness extrapolations; allow only formally proven finite rules and non-circular inductive proofs (`PROVEN_BY_INDUCTION`). |
+| `--no-strict-proven` | — | Allow heuristic extrapolation for candidate hunting (the old default). |
 | `--iterated-level=<L>` | `max` | Ordinal prover level: `0`–`5` or `none`, `base`, `exp`, `iterated`, `omega`, `omega+1`, `max`. |
 | `--max-loops=<N>` | `200000` | Maximum simulation loops (`0` = unlimited). |
 | `--time-limit=<sec>` | `0` | Wall-clock time limit in seconds (`0` = unlimited; exits with code `7`). |
@@ -211,7 +212,7 @@ python3 -O -m unittest discover -s . -p "test_*.py"
 1. **Upstream sync**: merged all `sligocki/busy-beaver` `main` changes after `ed839366` through `6aa0e12` into IQS — the `Features.py` feature-flag system, the rewritten `Benchmark.py` plus `Benchmark_Worker.py`/`Benchmark_Profile.py`, faster `Exp_Int` shape hashing/normalization, `Proof_System` fail-fast caches, `_stripped`/`sum_exp_ints`, and the shared loop-budget accounting. Updated `Machines/7x2-w2` and the `benchmarks/datasets` + `truth.jsonl` data to the upstream versions.
 2. **IQS compatibility**: restored IQS's user-facing loop accounting (`total_loops` excludes macro-table evaluation loops, so `-n`/`--max-loops` and exported certificates keep their old numbers); mapped the legacy `exp_zero_exponents`/`exp_mod_iterated` flags back to upstream's split `zero_exponents_start`/`zero_exponents_end`/`mod_iterated`; kept `Diff_Rule(..., level=...)` working; kept `divmod` restricted to divisor 1; restored the `modifiers`/`plus_const_blocks` benchmark preset; fixed `--exp-zero-exponents` conflict detection, made `-F`/`--feature` choices win over the legacy defaults, recorded the resolved feature flags in exported certificates so `--strict-replay` round-trips them, and made the removed `--max-steps-in-block`/`--max-steps-in-backsymbol` caps warn instead of silently doing nothing.
 3. **Bug fixes**: `Exp_Int._max_exp_term` no longer crashes when an ordinal (`ω`) exponent shape is compared with a finite one — this was crashing tape span evaluation on transfinite machines; `verify_cert` now agrees with the restored loop counts.
-4. **Version**: `IQS_VERSION`, `pyproject.toml` and the README are now `1.0.23`; the verifier still accepts `1.0.21.x`/`1.0.22.x` certificates. Full suite: **403 tests, all passing**.
+4. **Version**: `IQS_VERSION`, `pyproject.toml` and the README are now `1.0.23`; the verifier still accepts `1.0.21.x`/`1.0.22.x` certificates. Full suite: **406 tests, all passing**.
 5. **Fail-closed verifier defaults**: `verify_cert.py` now runs independent replay and requires formal induction proofs by default. Use `--allow-heuristic` for heuristic certificates, `--no-strict-replay` for structural-only checks (not recommended), and `--allow-partial` to inspect undecided certificates without the formal gate. Unreplayed formal declarations are reported as `UNVERIFIED_FORMAL_CLAIM`; `proof_verified` is separate from structural `verified`/`structural_verified`.
 
 ### Fixed in `v1.0.22`

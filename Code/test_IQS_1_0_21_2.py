@@ -150,6 +150,26 @@ class TestIQS10212FixesAndUpgrades(unittest.TestCase):
       self.assertEqual(len(objs), 2)
       self.assertEqual(objs[1]["classification"], "FORMAL_INDUCTIVE_PROOF")
 
+  def test_batch_strict_proven_is_default_and_can_be_disabled(self):
+    """Batch must default to strict proofs; --no-strict-proven restores heuristic hunting."""
+    with tempfile.TemporaryDirectory() as td:
+      in_path = os.path.join(td, "in.txt")
+      out_strict = os.path.join(td, "strict.jsonl")
+      out_heur = os.path.join(td, "heur.jsonl")
+      with open(in_path, "w", encoding="utf-8") as f:
+        f.write("1RB3LB1RZ2RA_2LC3RB1LC2RA_3RB1LB3LC2RC\n")
+      common = [in_path, "--workers", "1", "--block-size", "2", "--max-loops", "60000", "--time-limit", "10", "--format", "jsonl", "-q"]
+      self.assertEqual(Iterated_Batch.main(common[:1] + [out_strict] + common[1:]), 0)
+      self.assertEqual(Iterated_Batch.main(common[:1] + [out_heur] + common[1:] + ["--no-strict-proven"]), 0)
+      with open(out_strict, "r", encoding="utf-8") as f:
+        strict = json.loads(f.readline())
+      with open(out_heur, "r", encoding="utf-8") as f:
+        heur = json.loads(f.readline())
+      self.assertEqual(strict["status"], "LIMIT")
+      self.assertEqual(strict["classification"], "UNDECIDED")
+      self.assertEqual(heur["status"], "HALT")
+      self.assertEqual(heur["classification"], "HEURISTIC_EXTRAPOLATION")
+
 
 if __name__ == "__main__":
   unittest.main()

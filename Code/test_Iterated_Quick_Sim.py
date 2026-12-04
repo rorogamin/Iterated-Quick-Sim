@@ -109,6 +109,7 @@ class TestIteratedExprAndGuards(unittest.TestCase):
     tnf = "6LC3LB0RA2RA4LB5LC5LA_1RZ3RB1LC2RA3RB4LC3RA_3RB1LB3LC2RC4LC1LC6LA"
     tm = IO.parse_tm(tnf)
     opts = Iterated_Quick_Sim.create_default_iterated_options()
+    opts.strict_proven = False  # This regression exercises the heuristic structural proof path.
     opts.exp_zero_exponents = True
     opts.exp_mod_iterated = True
     opts.compute_steps = False
@@ -201,6 +202,7 @@ class TestRealFOmegaChampions(unittest.TestCase):
     with open(tm_path, "r", encoding="utf-8") as f:
       tnf_str = f.read().strip().splitlines()[0].strip()
     opts = Iterated_Quick_Sim.create_default_iterated_options(prover_level=int(IteratedProverLevel.OMEGA_PLUS_1))
+    opts.strict_proven = False  # These real champions are proved via the heuristic path.
     opts.max_loops = max_loops
     opts.print_final = False
     sim, cert = Iterated_Quick_Sim.run_iterated_sim(tm, None, True, opts, tm_tnf_override=tnf_str)
@@ -287,6 +289,7 @@ class TestSyntheticFOmegaPlus1Benchmark(unittest.TestCase):
     tnf = "1RB1LB_1LA1RZ"
     tm = IO.parse_tm(tnf)
     opts = Iterated_Quick_Sim.create_default_iterated_options(prover_level=int(IteratedProverLevel.OMEGA_PLUS_1))
+    opts.strict_proven = False  # Synthetic benchmark exercises heuristic omega synthesis.
     opts.block_size = 1
     opts.backsymbol = False
     opts.record_trace = True
@@ -536,6 +539,7 @@ class TestSyntheticFOmegaPlus1Benchmark(unittest.TestCase):
     tnf = "1RB0LC_1LC1RA_1RE0LD_0RB0LG_1RF0RC_1LG1RZ_0LC1RB"
     tm = IO.parse_tm(tnf)
     opts = Iterated_Quick_Sim.create_default_iterated_options()
+    opts.strict_proven = False  # BB(7) regression depends on structural induction.
     opts.exp_zero_exponents = True
     opts.exp_mod_iterated = True
     opts.motif_rle = True
